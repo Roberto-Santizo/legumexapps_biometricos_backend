@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty } from "@nestjs/swagger";
 import { EmployeeList } from "../interfaces/interfaces.js";
 
 export class EmployeeListResponse implements EmployeeList {
@@ -15,8 +15,8 @@ export class EmployeeListResponse implements EmployeeList {
     name: string;
 
     @ApiProperty({
-        description: 'Apellidos del empleado',
-        example: 'Pérez López',
+        description: 'Posición del empleado (campo de apellidos en ZKBioAccess)',
+        example: 'POS-001',
     })
     last_name: string;
 
@@ -27,17 +27,10 @@ export class EmployeeListResponse implements EmployeeList {
     pin: string;
 
     @ApiProperty({
-        description: 'Código de la posición asignada al empleado ("Sin posición asignada" si no tiene)',
+        description: 'Posición del empleado (mismo valor que last_name)',
         example: 'POS-001',
     })
     position: string;
-
-    @ApiPropertyOptional({
-        description: 'ID de la posición asignada al empleado (null si no tiene)',
-        example: '4028898594b7f9660194b7fb5d7a0600',
-        nullable: true,
-    })
-    position_id?: string;
 
     @ApiProperty({
         description: 'Nombre del usuario que creó el registro',

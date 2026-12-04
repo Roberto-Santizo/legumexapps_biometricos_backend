@@ -14,7 +14,6 @@ import { DashboardQueryDto } from './dto/index.js';
 import { DashboardService } from './dashboard.service.js';
 import {
   DashboardEmployeesResponse,
-  DashboardPositionsResponse,
   DashboardSummaryResponse,
   DashboardTasksResponse,
   DashboardTransactionsResponse,
@@ -38,7 +37,7 @@ export class DashboardController {
   @Auth(ValidRoles.admin, ValidRoles.rrhh)
   @ApiOperation({
     summary: 'Resumen general (KPIs)',
-    description: 'Totales de empleados, departamentos, posiciones (ocupadas/vacantes), marcajes de hoy (UTC), tareas pendientes/fallidas, bajas y fotos. start_date/end_date aplican solo al conteo de bajas (por defecto últimos 30 días).',
+    description: 'Totales de empleados, departamentos, marcajes de hoy (UTC), tareas pendientes/fallidas, bajas y fotos. start_date/end_date aplican solo al conteo de bajas (por defecto últimos 30 días).',
   })
   @ApiOkResponse({ description: 'KPIs del dashboard', type: DashboardSummaryResponse })
   @ApiBadRequestResponse({ description: INVALID_RANGE_DESCRIPTION })
@@ -51,24 +50,12 @@ export class DashboardController {
   @Auth(ValidRoles.admin, ValidRoles.rrhh)
   @ApiOperation({
     summary: 'Métricas de empleados',
-    description: 'Total de empleados activos, con y sin posición asignada, y conteo por departamento.',
+    description: 'Total de empleados activos y conteo por departamento.',
   })
   @ApiOkResponse({ description: 'Métricas de empleados', type: DashboardEmployeesResponse })
   @ApiInternalServerErrorResponse({ description: 'Error al consultar las métricas de empleados' })
   getEmployees() {
     return this.dashboardService.getEmployees();
-  }
-
-  @Get('positions')
-  @Auth(ValidRoles.admin, ValidRoles.rrhh)
-  @ApiOperation({
-    summary: 'Métricas de posiciones',
-    description: 'Total de posiciones, ocupadas, vacantes y listado de hasta 50 posiciones vacantes.',
-  })
-  @ApiOkResponse({ description: 'Métricas de posiciones', type: DashboardPositionsResponse })
-  @ApiInternalServerErrorResponse({ description: 'Error al consultar las métricas de posiciones' })
-  getPositions() {
-    return this.dashboardService.getPositions();
   }
 
   @Get('transactions')

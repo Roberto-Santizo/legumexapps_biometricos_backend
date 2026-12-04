@@ -12,7 +12,7 @@ class PermissionEmployeeResponse implements PermissionEmployeeInterface {
     @ApiProperty({ description: 'Área de trabajo al momento del permiso', example: 'Producción' })
     department: string;
 
-    @ApiProperty({ description: 'Posición de trabajo al momento del permiso', type: String, nullable: true, example: 'Operario' })
+    @ApiProperty({ description: 'Posición de trabajo al momento del permiso (last_name del empleado)', type: String, nullable: true, example: 'POS-001' })
     position: string | null;
 }
 

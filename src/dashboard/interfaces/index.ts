@@ -7,9 +7,6 @@ export interface DateRange {
 export interface DashboardSummaryInterface {
     employees_total: number;
     departments_total: number;
-    positions_total: number;
-    positions_occupied: number;
-    positions_vacant: number;
     transactions_today: number;
     employees_marked_today: number;
     tasks_pending: number;
@@ -27,22 +24,7 @@ export interface DepartmentCountInterface {
 
 export interface DashboardEmployeesInterface {
     total: number;
-    with_position: number;
-    without_position: number;
     by_department: DepartmentCountInterface[];
-}
-
-export interface VacantPositionInterface {
-    id: string;
-    code: string;
-    name: string;
-}
-
-export interface DashboardPositionsInterface {
-    total: number;
-    occupied: number;
-    vacant: number;
-    vacant_list: VacantPositionInterface[];
 }
 
 export interface DailyTransactionsInterface {

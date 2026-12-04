@@ -268,11 +268,11 @@ export class PermissionsService {
 
     return {
       employee_pin: employee.pin,
-      employee_name: `${employee.name} ${employee.last_name}`.trim(),
+      employee_name: (employee.name ?? '').trim(),
       department_name: employee.authDepartment?.name ?? '',
-      position_name: employee.position?.name ?? null,
+      position_name: employee.last_name ?? null,
       substitute_pin: substitute?.pin ?? null,
-      substitute_name: substitute ? `${substitute.name} ${substitute.last_name}`.trim() : null,
+      substitute_name: substitute ? (substitute.name ?? '').trim() : null,
     };
   }
 
