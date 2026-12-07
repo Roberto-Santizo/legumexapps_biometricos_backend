@@ -5,7 +5,6 @@ import {
     ApiBody,
     ApiConsumes,
     ApiCreatedResponse,
-    ApiExtraModels,
     ApiForbiddenResponse,
     ApiNotFoundResponse,
     ApiOkResponse,
@@ -24,14 +23,12 @@ import { GetUser } from '../auth/decorators/get-user.decorator.js';
 import { User } from '../auth/entities/user.entity.js';
 import { PositionQueryDto } from './dto/position-query.dto.js';
 import { Position } from './entities/position.entity.js';
-import { Employee } from '../employees/entities/employee.entity.js';
 import { PositionResponse } from './resources/position.response.js';
 import { PositionUploadResponse } from './resources/position-upload.response.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { xlxsFileFilter } from '../common/helpers/xlxs-file-filter.js';
 
 @ApiTags('Posiciones')
-@ApiExtraModels(Employee)
 @Controller('position')
 export class PositionController {
   constructor(private readonly positionService: PositionService) { }
@@ -74,7 +71,7 @@ export class PositionController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener posición', description: 'Devuelve los datos de una posición por su ID, incluyendo el nombre del empleado asignado.' })
+  @ApiOperation({ summary: 'Obtener posición', description: 'Devuelve los datos de una posición por su ID.' })
   @ApiParam({
     name: 'id',
     type: String,
@@ -90,7 +87,7 @@ export class PositionController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Actualizar posición',
-    description: 'Actualiza el nombre y código de una posición. No se permite si la posición tiene un empleado asignado.',
+    description: 'Actualiza el nombre y código de una posición.',
   })
   @ApiParam({
     name: 'id',
@@ -100,7 +97,7 @@ export class PositionController {
   })
   @ApiOkResponse({ description: 'Posición actualizada', type: Position })
   @ApiBadRequestResponse({
-    description: 'Datos inválidos (validación del body o propiedades no permitidas) o la posición <code> cuenta con un empleado asignado, no se puede actualizar',
+    description: 'Datos inválidos (validación del body o propiedades no permitidas) o ya existe una posición con el código <code>',
   })
   @ApiNotFoundResponse({ description: 'La posición con ID <id> no existe' })
   update(@Param('id') id: string, @Body() updatePositionDto: UpdatePositionDto) {

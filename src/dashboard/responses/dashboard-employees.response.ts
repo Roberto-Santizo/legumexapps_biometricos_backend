@@ -19,12 +19,6 @@ export class DashboardEmployeesResponse implements DashboardEmployeesInterface {
     @ApiProperty({ description: 'Total de empleados activos', example: 850 })
     total: number;
 
-    @ApiProperty({ description: 'Empleados con posición asignada', example: 820 })
-    with_position: number;
-
-    @ApiProperty({ description: 'Empleados sin posición asignada', example: 30 })
-    without_position: number;
-
     @ApiProperty({ description: 'Empleados por departamento (incluye departamentos sin empleados), orden descendente', type: [DepartmentCountResponse] })
     by_department: DepartmentCountResponse[];
 }
