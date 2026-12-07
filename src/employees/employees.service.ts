@@ -21,6 +21,7 @@ import { ZkBioaccessService } from './services/zkbioaccess.service.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { InactiveEmployeesService } from '../inactive-employees/inactive-employees.service.js';
 import { PhotosService } from '../photos/photos.service.js';
+import { EmployeesReport } from './reports/employees.report.js';
 
 @Injectable()
 export class EmployeesService {
@@ -179,7 +180,6 @@ export class EmployeesService {
       const employee = await this.findOneRaw(id);
       await this.zkBioaccessService.inactivateEmployee({ pin: employee.pin, leaveType: 1, leaveDate: this.dateHandler.getCurrentDate() });
 
-      // Correo sin esperar: un fallo solo se registra y no revierte la baja
       void this.emailService.sendMail('Baja de Empleado', inactivateEmployeeEmail({
         pin: employee.pin,
         last_name: employee.last_name,
@@ -203,5 +203,11 @@ export class EmployeesService {
     if (file) {
       await this.photosService.create({ code: createEmployeeDto.pin }, user, file);
     }
+  }
+
+  public async exportEmployees() {
+    const employees = await this.employeeRepository.find({ select: { pin: true, name: true, last_name: true, authDepartment: { name: true, code: true } } })
+    const buffer = await new EmployeesReport(employees).toBuffer();
+    return buffer;
   }
 }

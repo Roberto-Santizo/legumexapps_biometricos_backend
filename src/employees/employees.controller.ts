@@ -137,13 +137,13 @@ export class EmployeesController {
   }
 
   @Get('/getEmployeesByLineCode/:code')
-  findEmployeesByLineCode(@Param('code') pos: string){
+  findEmployeesByLineCode(@Param('code') pos: string) {
     return this.employeesService.findEmployeesByLineCode(pos);
   }
 
   @Get('/getEmployeesByDepartmentCode/:code')
-   @Auth(ValidRoles.admin, ValidRoles.rrhh)
-  findEmployeesByDepartmentCode(@Param('code') pos: string){
+  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  findEmployeesByDepartmentCode(@Param('code') pos: string) {
     return this.employeesService.findEmployeesByDepartmentCode(pos);
   }
 
@@ -266,5 +266,26 @@ export class EmployeesController {
   })
   remove(@Param('pin') pin: string, @GetUser() user: User) {
     return this.employeesService.remove(pin, user);
+  }
+
+  @Post('/exportEmployees')
+  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @ApiOperation({
+    summary: 'Exportar empleados',
+    description: 'Genera un archivo Excel (hoja "Empleados" con código y nombre) con todos los empleados registrados en ZKBioAccess (pers_person). El archivo se devuelve como un Buffer serializado en JSON.',
+  })
+  @ApiCreatedResponse({
+    description: 'Archivo Excel (.xlsx) generado, serializado como Buffer',
+    schema: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', example: 'Buffer' },
+        data: { type: 'array', items: { type: 'integer' }, example: [80, 75, 3, 4] },
+      },
+    },
+  })
+  @ApiInternalServerErrorResponse({ description: 'Error al consultar los empleados o al generar el archivo Excel' })
+  exportEmployees() {
+    return this.employeesService.exportEmployees();
   }
 }

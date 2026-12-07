@@ -11,3 +11,10 @@ export interface EmployeeList {
     photoUrl: string;
     position: string;
 }
+
+export interface EmployeeReportRow {
+    pin: string;
+    name: string;
+    last_name: string;
+    authDepartment:{ name: string, code: string  }
+}
