@@ -46,18 +46,17 @@ const getPlanificationWeek = (row: ExcelJS.Row, weekColumn: number, yearColumn: 
 }
 
 export const getCreationTaskRowValues = (row: ExcelJS.Row) => {
-    const position = getCellText(row, 1);
-    const code = getCellText(row, 2);
-    const name = getCellText(row, 3);
-    const lastName = getCellText(row, 4);
-    const deptCode = getCellText(row, 5);
-    const accLevelName = getCellText(row, 6);
-    const scheduledAt = getCellDate(row, 7);
-    const planificationWeek = getPlanificationWeek(row, 8, 9);
+    const code = getCellText(row, 1);
+    const name = getCellText(row, 2);
+    const lastName = getCellText(row, 3);
+    const deptCode = getCellText(row, 4);
+    const accLevelName = getCellText(row, 5);
+    const scheduledAt = getCellDate(row, 6);
+    const planificationWeek = getPlanificationWeek(row, 7, 8);
 
     if (!code || !deptCode || !accLevelName || !scheduledAt || !name || !lastName) throw new BadRequestException(FORMAT_ERROR);
 
-    return { position, code, name, lastName, scheduledAt, deptCode, accLevelName, planificationWeek }
+    return { code, name, lastName, scheduledAt, deptCode, accLevelName, planificationWeek }
 }
 
 export const getMovementTaskRowValues = (row: ExcelJS.Row) => {
@@ -85,12 +84,12 @@ export const getInactivationTaskRowValues = (row: ExcelJS.Row) => {
     return { code, scheduledAt, type, planificationWeek }
 }
 
-export const createNewTaskPayload = (name: string, lastName: string, pin: string, deptCode: string, accLevelIds: string, position_id?: string): CreationPayload => {
-    return { name, lastName, pin, deptCode, accLevelIds, position_id };
+export const createNewTaskPayload = (name: string, lastName: string, pin: string, deptCode: string, accLevelIds: string): CreationPayload => {
+    return { name, lastName, pin, deptCode, accLevelIds };
 }
 
-export const createNewTaskMovementPayload = (position: string, pin: string, deptCode: string, accLevelIds: string, position_id: string, name?: string, lastName?: string): MovementPayload => {
-    return { pin, deptCode, accLevelIds, position, name, lastName, position_id };
+export const createNewTaskMovementPayload = (position: string, pin: string, deptCode: string, accLevelIds: string): MovementPayload => {
+    return { pin, deptCode, accLevelIds, position };
 }
 
 export const createNewTaskInactivationPayload = (code: string, scheduledAt: string, type: InactivationField): InactivatePayload => {
@@ -106,7 +105,6 @@ export const formatEmployeeEntity = (employee: Employee): Record<string, unknown
     return {
         'code': employee.pin,
         'position': employee.last_name,
-        'position_id': employee.position_id ?? null,
         'department': employee.authDepartment.name,
         'deptCode': employee.authDepartment.code
     }

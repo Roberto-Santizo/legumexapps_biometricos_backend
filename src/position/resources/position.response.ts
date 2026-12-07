@@ -32,10 +32,4 @@ export class PositionResponse implements PositionResourceInterface {
         nullable: true,
     })
     updatedBy?: string;
-
-    @ApiProperty({
-        description: 'Nombre del empleado asignado, o "Sin empleado asociado" si no tiene',
-        example: 'Carlos Gómez Ruiz',
-    })
-    employee?: string;
 }

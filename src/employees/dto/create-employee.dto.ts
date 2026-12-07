@@ -13,9 +13,9 @@ export class CreateEmployeeDto {
     name: string;
 
     @ApiProperty({
-        description: 'Apellidos del empleado',
+        description: 'Posición del empleado (se guarda en el campo de apellidos de ZKBioAccess)',
         minLength: 5,
-        example: 'Pérez López',
+        example: 'POS-001',
     })
     @IsString()
     @MinLength(5)
@@ -44,14 +44,6 @@ export class CreateEmployeeDto {
     })
     @IsString()
     accLevelIds: string;
-
-    @ApiPropertyOptional({
-        description: 'ID de la posición a asignar; no debe tener otro empleado asignado',
-        example: '4028898594b7f9660194b7fb5d7a0600',
-    })
-    @IsOptional()
-    @IsString()
-    position_id?: string;
 
     @ApiPropertyOptional({
         description: 'Fecha y hora de inicio de vigencia del acceso',

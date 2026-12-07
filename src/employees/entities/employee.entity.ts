@@ -1,8 +1,7 @@
 import { AccLevelEmployee } from '../../acc-level/entities/acc_level_employee.js';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { AuthDepartment } from '../../auth-department/entities/auth-department.entity.js';
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, UpdateDateColumn } from 'typeorm';
-import { Position } from '../../position/entities/position.entity.js';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('pers_person')
 export class Employee {
@@ -24,8 +23,8 @@ export class Employee {
   name: string;
 
   @ApiProperty({
-    description: 'Apellidos del empleado',
-    example: 'Pérez López',
+    description: 'Posición del empleado (se guarda en el campo de apellidos de ZKBioAccess)',
+    example: 'POS-001',
   })
   @Column()
   last_name: string;
@@ -43,13 +42,6 @@ export class Employee {
   })
   @Column()
   auth_dept_id: string;
-
-  @ApiPropertyOptional({
-    description: 'ID de la posición asignada al empleado',
-    example: '4028898594b7f9660194b7fb5d7a0600',
-  })
-  @Column()
-  position_id?: string;
 
   @ApiProperty({
     description: 'Indica si la credencial está habilitada (1) o no (0)',
@@ -159,15 +151,4 @@ export class Employee {
   )
 
   accLevelEmployee: AccLevelEmployee[];
-
-  @ApiPropertyOptional({
-    description: 'Posición asignada al empleado',
-    type: () => Position,
-  })
-  @OneToOne(
-    () => Position,
-    position => position.employee,
-  )
-  @JoinColumn({ name: 'position_id' })
-  position?: Position;
 }
