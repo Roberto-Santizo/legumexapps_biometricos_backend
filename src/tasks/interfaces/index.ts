@@ -4,17 +4,13 @@ export interface CreationPayload {
     lastName: string;
     deptCode: string;
     accLevelIds: string;
-    position_id?: string;
     accStartTime?: string;
     accEndTime?: string;
 }
 
 export interface MovementPayload {
     pin: string;
-    name?: string;
-    lastName?: string;
     position: string;
-    position_id: string;
     deptCode: string;
     accLevelIds: string;
 }

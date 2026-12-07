@@ -13,7 +13,6 @@ import { paginate } from '../common/helpers/paginate.js';
 import { Planification } from '../planifications/entities/planification.entity.js';
 import { PlanificationsService } from '../planifications/planifications.service.js';
 import { PhotosService } from '../photos/photos.service.js';
-import { PositionService } from '../position/position.service.js';
 import { Task, TaskStatusEnum, TaskTypeEnum } from './entities/task.entity.js';
 import { CreationPayload, InactivatePayload, MovementPayload, TaskPayload } from './interfaces/index.js';
 import { TaskQueryDto } from './dto/task-query.dto.js';
@@ -41,8 +40,6 @@ export class TasksService {
 
     @Inject()
     private readonly employeeService: EmployeesService,
-
-    private readonly positionService: PositionService,
 
     private readonly idGenerator: IdGeneratorService,
     private readonly databaseHelpers: DatabaseHelpers,
@@ -127,7 +124,7 @@ export class TasksService {
   }
 
   async createCreation(createCreationTaskDto: CreateCreationTaskDto, file: any, user: User) {
-    const { planification_id, pin, name, lastName, position_id, auth_dept_id, accLevelIds, scheduled_at } = createCreationTaskDto;
+    const { planification_id, pin, name, lastName, auth_dept_id, accLevelIds, scheduled_at } = createCreationTaskDto;
 
     try {
       const planification = await this.validateSchedule(planification_id, scheduled_at);
@@ -136,11 +133,10 @@ export class TasksService {
       if (isActive) throw new BadRequestException(`El código ${pin} ya pertenece a un empleado activo, utilice un movimiento`);
 
       const department = await this.validateAssignment(auth_dept_id, accLevelIds);
-      const position = position_id ? await this.positionService.findOneRaw(position_id) : null;
 
       if (file) await this.photosService.upsert(pin, file, user);
 
-      const payload = createNewTaskPayload(name, lastName, pin, department.code, accLevelIds, position?.id);
+      const payload = createNewTaskPayload(name, lastName, pin, department.code, accLevelIds);
       const task = await this.saveScheduledTask(TaskTypeEnum.creation, payload, scheduled_at, planification, user);
 
       return this.findOne(task.id);
@@ -151,14 +147,13 @@ export class TasksService {
   }
 
   async createMovement(createMovementTaskDto: CreateMovementTaskDto, user: User) {
-    const { planification_id, pin, position_id, auth_dept_id, accLevelIds, scheduled_at } = createMovementTaskDto;
+    const { planification_id, pin, position, auth_dept_id, accLevelIds, scheduled_at } = createMovementTaskDto;
 
     try {
       const planification = await this.validateSchedule(planification_id, scheduled_at);
       const department = await this.validateAssignment(auth_dept_id, accLevelIds);
-      const position = await this.validatePosition(position_id);
 
-      const payload = createNewTaskMovementPayload(position.code, pin, department.code, accLevelIds, position.id);
+      const payload = createNewTaskMovementPayload(this.validatePosition(position), pin, department.code, accLevelIds);
       const task = await this.saveScheduledTask(TaskTypeEnum.movement, payload, scheduled_at, planification, user);
 
       return this.findOne(task.id);
@@ -283,16 +278,15 @@ export class TasksService {
     const planifications = new Map<string, Planification>();
 
     await this.processRows(worksheet, async (row, rowNumber) => {
-      const { deptCode, accLevelName, position, name, lastName, code, scheduledAt, planificationWeek } = getCreationTaskRowValues(row);
+      const { deptCode, accLevelName, name, lastName, code, scheduledAt, planificationWeek } = getCreationTaskRowValues(row);
       const planification = await this.resolveRowSchedule(queryRunner, planifications, scheduledAt, planificationWeek);
 
       const isActive = await this.employeeService.existsByPin(code);
       if (isActive) throw new BadRequestException(`El código ${code} ya pertenece a un empleado activo, utilice un movimiento`);
 
       const { department, accLevel } = this.findCatalogEntries(catalogs, deptCode, accLevelName);
-      const positionEntity = position ? await this.positionService.findOneRawByCode(position) : null;
 
-      const payload = createNewTaskPayload(name, lastName, code, department.code, accLevel.id, positionEntity?.id);
+      const payload = createNewTaskPayload(name, lastName, code, department.code, accLevel.id);
       await this.commitTaskRow(payload, scheduledAt, batch, rowNumber, filename, TaskTypeEnum.creation, user, queryRunner, planification);
     });
 
@@ -309,9 +303,8 @@ export class TasksService {
       const planification = await this.resolveRowSchedule(queryRunner, planifications, scheduledAt, planificationWeek);
 
       const { department, accLevel } = this.findCatalogEntries(catalogs, deptCode, accLevelName);
-      const positionEntity = await this.positionService.findOneRawByCode(position);
 
-      const payload = createNewTaskMovementPayload(positionEntity.code, code, department.code, accLevel.id, positionEntity.id);
+      const payload = createNewTaskMovementPayload(position, code, department.code, accLevel.id);
       await this.commitTaskRow(payload, scheduledAt, batch, rowNumber, filename, TaskTypeEnum.movement, user, queryRunner, planification);
     });
 
@@ -362,9 +355,10 @@ export class TasksService {
     return department;
   }
 
-  private async validatePosition(positionId?: string) {
-    if (!positionId) throw new BadRequestException('La tarea no tiene una posición asignada, indique position_id');
-    return this.positionService.findOneRaw(positionId);
+  private validatePosition(position?: string) {
+    const value = (position ?? '').trim();
+    if (!value) throw new BadRequestException('La tarea no tiene una posición asignada, indique position');
+    return value;
   }
 
   private async validateAccLevels(accLevelIds: string) {
@@ -385,11 +379,11 @@ export class TasksService {
 
   private validateUpdateFields(type: TaskTypeEnum, updateTaskDto: UpdateTaskDto) {
     const allowedByType: Record<TaskTypeEnum, (keyof UpdateTaskDto)[]> = {
-      [TaskTypeEnum.creation]: ['position_id', 'auth_dept_id', 'accLevelIds', 'name', 'lastName'],
-      [TaskTypeEnum.movement]: ['position_id', 'auth_dept_id', 'accLevelIds'],
+      [TaskTypeEnum.creation]: ['auth_dept_id', 'accLevelIds', 'name', 'lastName'],
+      [TaskTypeEnum.movement]: ['position', 'auth_dept_id', 'accLevelIds'],
       [TaskTypeEnum.inactivate]: ['type'],
     };
-    const payloadFields: (keyof UpdateTaskDto)[] = ['position_id', 'auth_dept_id', 'accLevelIds', 'name', 'lastName', 'type'];
+    const payloadFields: (keyof UpdateTaskDto)[] = ['position', 'auth_dept_id', 'accLevelIds', 'name', 'lastName', 'type'];
 
     const invalid = payloadFields.filter(field => updateTaskDto[field] !== undefined && !allowedByType[type].includes(field));
     if (invalid.length > 0) throw new BadRequestException(`Los campos ${invalid.join(', ')} no aplican a una tarea de tipo ${type}`);
@@ -407,18 +401,15 @@ export class TasksService {
       : await this.findDepartmentByCode(current.deptCode);
     const accLevelIds = updateTaskDto.accLevelIds ?? current.accLevelIds;
     await this.validateAccLevels(accLevelIds);
-    const positionId = updateTaskDto.position_id ?? current.position_id;
 
     if (task.type === TaskTypeEnum.movement) {
-      const position = await this.validatePosition(positionId);
-      const { name, lastName } = current as MovementPayload;
-      return createNewTaskMovementPayload(position.code, task.pin, department.code, accLevelIds, position.id, name, lastName);
+      const position = this.validatePosition(updateTaskDto.position ?? (current as MovementPayload).position);
+      return createNewTaskMovementPayload(position, task.pin, department.code, accLevelIds);
     }
 
     const name = updateTaskDto.name ?? (current as CreationPayload).name;
     const lastName = updateTaskDto.lastName ?? (current as CreationPayload).lastName;
-    const position = positionId ? await this.positionService.findOneRaw(positionId) : null;
-    return createNewTaskPayload(name, lastName, task.pin, department.code, accLevelIds, position?.id);
+    return createNewTaskPayload(name, lastName, task.pin, department.code, accLevelIds);
   }
 
   private async saveScheduledTask(

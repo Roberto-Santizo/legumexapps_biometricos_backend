@@ -98,7 +98,6 @@ export class PositionService {
     }
 
     const position = await this.findOneRaw(id);
-    if (position.employee != null) throw new BadRequestException(`La posición ${position.code} cuenta con un empleado asignado, no se puede actualizar`);
     position.code = updatePositionDto.code;
     position.name = updatePositionDto.name;
 
@@ -106,19 +105,9 @@ export class PositionService {
     return position;
   }
 
-  async validatePosition(positionId: string, employeeId?: string) {
-    const position = await this.findOneRaw(positionId);
-    this.validateAvailability(position, employeeId);
-    return position;
-  }
-
   async findOneRawByCode(code: string) {
     const position = await this.findOneByCode(code);
     if (!position) throw new NotFoundException(`La posición con código ${code} no existe`);
     return position;
-  }
-
-  private validateAvailability(position: Position, employeeId?: string) {
-    if (position.employee && position.employee.id !== employeeId) throw new BadRequestException(`La posición ${position.code} ya cuenta con un empleado asignado`);
   }
 }

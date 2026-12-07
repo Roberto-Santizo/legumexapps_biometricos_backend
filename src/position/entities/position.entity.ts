@@ -1,6 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, getSchemaPath } from "@nestjs/swagger";
-import { Column, Entity, OneToOne, PrimaryColumn } from "typeorm";
-import { type Employee } from "../../employees/entities/employee.entity.js";
+import { ApiProperty } from "@nestjs/swagger";
+import { Column, Entity, PrimaryColumn } from "typeorm";
 
 @Entity('pers_position')
 export class Position {
@@ -40,16 +39,4 @@ export class Position {
 
     @ApiProperty({ description: 'Nombre del último usuario que actualizó el registro', example: 'Juan Pérez López' })
     @Column('text') updater_name: string;
-
-    @ApiPropertyOptional({
-        description: 'Empleado asignado a la posición (null si no tiene)',
-        allOf: [{ $ref: getSchemaPath('Employee') }],
-        nullable: true,
-    })
-    @OneToOne(
-        'Employee',
-        (employee: Employee) => employee.position,
-        { eager: true }
-    )
-    employee?: Employee;
 }

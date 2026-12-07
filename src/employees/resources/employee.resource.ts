@@ -23,8 +23,7 @@ export class EmployeeResource {
             departmentCode:  hasDepartment ? employee.authDepartment.code : '',
             hasPhoto: hasPhoto,
             photoUrl: hasPhoto ? this.getPhotoUrl(employee.pin) : '',
-            position: employee.position ? employee.position.code : 'Sin posición asignada',
-            position_id: employee.position_id
+            position: employee.last_name
         };
     }
 

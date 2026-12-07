@@ -10,5 +10,11 @@ export interface EmployeeList {
     hasPhoto: boolean;
     photoUrl: string;
     position: string;
-    position_id?: string;
+}
+
+export interface EmployeeReportRow {
+    pin: string;
+    name: string;
+    last_name: string;
+    authDepartment:{ name: string, code: string  }
 }
