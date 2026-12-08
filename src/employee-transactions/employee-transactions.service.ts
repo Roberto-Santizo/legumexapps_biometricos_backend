@@ -9,6 +9,7 @@ import { paginate } from '../common/helpers/paginate.js';
 import { Repository } from 'typeorm';
 import { TransactionReportRow } from './interfaces/index.js';
 import { TransactionsExport } from './reports/transaction.report.js';
+import { EmployeeTransactionsResource } from './resources/employee-transactions.resource.js';
 
 @Injectable()
 export class EmployeeTransactionsService {
@@ -31,7 +32,7 @@ export class EmployeeTransactionsService {
       where
     });
 
-    return paginate(transactions, total, limit, offset);
+    return paginate(EmployeeTransactionsResource.collection(transactions), total, limit, offset);
   }
 
   async getTransactionsReport(generateTransactionsDto: GenerateTransactionsReportDto) {
