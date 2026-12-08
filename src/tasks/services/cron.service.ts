@@ -93,13 +93,12 @@ export class CronService {
             if (!task.previous) previous = formatEmployeeEntity(employee);
 
             const data = task.payload as MovementPayload;
-            const flag = await this.employeesService.createOrUpdateWithPosition({
+            const flag = await this.employeesService.createOrUpdate({
                 pin: data.pin,
                 deptCode: data.deptCode,
                 accLevelIds: data.accLevelIds,
                 name: employee.name,
-                lastName: employee.last_name,
-                position_id: data.position_id
+                lastName: data.position
             });
 
             if (flag) taskStatus = TaskStatusEnum.completed;
@@ -149,16 +148,16 @@ export class CronService {
             const warning = inactiveEmployeeExists ? await this.inactiveEmployeesService.reActivateWithPhoto(task.pin) : null;
 
             const data = task.payload as CreationPayload;
+            const photo = await this.photosService.getBuffer(task.pin);
 
-            const image = inactiveEmployeeExists ? undefined : imageBufferToBase64(await this.photosService.getBuffer(task.pin));
+            const image = inactiveEmployeeExists ? undefined : imageBufferToBase64(photo);
 
-            await this.employeesService.createOrUpdateWithPosition({
+            await this.employeesService.createOrUpdate({
                 pin: data.pin,
                 name: data.name,
                 lastName: data.lastName,
                 deptCode: data.deptCode,
-                accLevelIds: data.accLevelIds,
-                position_id: data.position_id
+                accLevelIds: data.accLevelIds
             }, image);
 
             taskStatus = TaskStatusEnum.completed;

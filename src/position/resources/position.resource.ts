@@ -11,7 +11,6 @@ export class PositionResource {
             id: position.id,
             code: position.code,
             name: position.name,
-            employee: position.employee ? position.employee.name : 'Sin empleado asociado',
             createdBy: position.creater_name,
             updatedBy: position.updater_name
         }

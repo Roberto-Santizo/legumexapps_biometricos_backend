@@ -18,10 +18,10 @@ import { MSSQL_CONNECTION } from '../common/constants/connections.js';
 import { Like, Repository } from 'typeorm';
 import { User } from '../auth/entities/user.entity.js';
 import { ZkBioaccessService } from './services/zkbioaccess.service.js';
-import { PositionService } from '../position/position.service.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { InactiveEmployeesService } from '../inactive-employees/inactive-employees.service.js';
 import { PhotosService } from '../photos/photos.service.js';
+import { EmployeesReport } from './reports/employees.report.js';
 
 @Injectable()
 export class EmployeesService {
@@ -40,12 +40,8 @@ export class EmployeesService {
     private readonly dateHandler: DateHandlerService,
     private readonly zkBioaccessService: ZkBioaccessService,
     private readonly emailService: EmailService,
-    private readonly positionService: PositionService,
     private readonly inactiveEmployeeService: InactiveEmployeesService,
     private readonly photosService: PhotosService,
-
-    @InjectDisk('photos')
-    private readonly photos: StorageDisk,
   ) { }
 
   async create(createEmployeeDto: CreateEmployeeDto, file: any, user: User) {
@@ -53,21 +49,12 @@ export class EmployeesService {
       const exists = await this.employeeRepository.findOneBy({ pin: createEmployeeDto.pin });
       if (exists) throw new BadRequestException(`El empleado con código ${createEmployeeDto.pin} ya existe`);
 
-      const position = createEmployeeDto.position_id
-        ? await this.positionService.validatePosition(createEmployeeDto.position_id)
-        : null;
-
       await this.saveInZkBioaccess(createEmployeeDto, file, user);
-
-      if (position) {
-        const employee = await this.findOneByPin(createEmployeeDto.pin);
-        await this.employeeRepository.update({ id: employee.id }, { position_id: position.id });
-      }
 
       return 'Empleado Creado Correctamente';
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      console.log(error);
+      this.logger.log('Error al crear o actualizar empleado');
       throw new InternalServerErrorException('Hubo un error');
     }
   }
@@ -77,13 +64,7 @@ export class EmployeesService {
       const employee = await this.employeeRepository.findOneBy({ id });
       if (!employee) throw new NotFoundException(`El usuario con ID ${id} no existe`);
 
-      const position = updateEmployeeDto.position_id
-        ? await this.positionService.validatePosition(updateEmployeeDto.position_id, employee.id)
-        : null;
-
       await this.saveInZkBioaccess({ ...updateEmployeeDto, pin: employee.pin }, file, user);
-
-      if (position) await this.employeeRepository.update({ id: employee.id }, { position_id: position.id });
 
       return 'Empleado Actualizado Correctamente';
     } catch (error) {
@@ -93,20 +74,8 @@ export class EmployeesService {
     }
   }
 
-  async createOrUpdateWithPosition(createEmployeeDto: CreateEmployeeDto, image?: string) {
-    const current = await this.employeeRepository.findOneBy({ pin: createEmployeeDto.pin });
-    const position = createEmployeeDto.position_id
-      ? await this.positionService.validatePosition(createEmployeeDto.position_id, current?.id)
-      : null;
-
-    const flag = await this.zkBioaccessService.createOrUpdateEmployee(createEmployeeDto, image);
-
-    if (position) {
-      const employee = current ?? await this.findOneByPin(createEmployeeDto.pin);
-      await this.employeeRepository.update({ id: employee.id }, { position_id: position.id });
-    }
-
-    return flag;
+  async createOrUpdate(createEmployeeDto: CreateEmployeeDto, image?: string) {
+    return this.zkBioaccessService.createOrUpdateEmployee(createEmployeeDto, image);
   }
 
   async findAll(employeesQueryDto: EmployeesQueryDto) {
@@ -120,7 +89,6 @@ export class EmployeesService {
       take: limit,
       skip: offset,
       where,
-      relations: { position: true }
     });
 
     return paginate(EmployeeResource.collection(employees), total, limit, offset);
@@ -128,9 +96,7 @@ export class EmployeesService {
 
   async findEmployeesByLineCode(code: string) {
     const employees = await this.employeeRepository.find({
-      // where: { position: { code: Like(`%${code}%`) } },
       where: { last_name: Like(`%${code}%`) },
-      relations: { position: true },
       order: { last_name: 'ASC' }
     });
 
@@ -139,9 +105,7 @@ export class EmployeesService {
 
   async findEmployeesByDepartmentCode(code: string) {
     const employees = await this.employeeRepository.find({
-      // where: { position: { code: Like(`%${code}%`) } },
       where: { authDepartment: { code: Like(`%${code}%`) } },
-      relations: { position: true },
       order: { last_name: 'ASC' }
     });
 
@@ -154,7 +118,7 @@ export class EmployeesService {
   }
 
   async findOne(pin: string) {
-    const employee = await this.employeeRepository.findOne({ where: { pin }, relations: { position: true } });
+    const employee = await this.employeeRepository.findOne({ where: { pin } });
 
     if (!employee) throw new NotFoundException(`El usuario con CÓDIGO ${pin} no existe`);
 
@@ -178,7 +142,7 @@ export class EmployeesService {
   }
 
   async findOneByPinWithRelations(pin: string) {
-    const employee = await this.employeeRepository.findOne({ where: { pin }, relations: { authDepartment: true, position: true } });
+    const employee = await this.employeeRepository.findOne({ where: { pin }, relations: { authDepartment: true } });
     if (!employee) throw new NotFoundException(`El usuario con código ${pin} no existe`);
     return employee;
   }
@@ -192,13 +156,14 @@ export class EmployeesService {
     return 'Empleado Dado de baja permanentemente';
   }
 
-  async updateEmployeePhoto(pin: string, file: any) {
+  async updateEmployeePhoto(pin: string, file: any, user: User) {
     await this.findOneByPin(pin);
+
     const base64 = imageToBase64(file);
     const flag = await this.zkBioaccessService.updateEmployeePhoto(pin, base64);
 
     if (!flag) throw new BadRequestException("Hubo un error al actualizar la foto del empleado, asegurese que el rostro aparezca dentro de la misma");
-    await this.photos.put(`${pin}.jpg`, file.buffer, { contentType: file.mimetype });
+    await this.photosService.updatePhotoByPin(pin, file, user);
 
     return 'Foto actualizada correctamente';
   }
@@ -213,7 +178,6 @@ export class EmployeesService {
       const employee = await this.findOneRaw(id);
       await this.zkBioaccessService.inactivateEmployee({ pin: employee.pin, leaveType: 1, leaveDate: this.dateHandler.getCurrentDate() });
 
-      // Correo sin esperar: un fallo solo se registra y no revierte la baja
       void this.emailService.sendMail('Baja de Empleado', inactivateEmployeeEmail({
         pin: employee.pin,
         last_name: employee.last_name,
@@ -237,5 +201,11 @@ export class EmployeesService {
     if (file) {
       await this.photosService.create({ code: createEmployeeDto.pin }, user, file);
     }
+  }
+
+  public async exportEmployees() {
+    const employees = await this.employeeRepository.find({ select: { pin: true, name: true, last_name: true, authDepartment: { name: true, code: true } } })
+    const buffer = await new EmployeesReport(employees).toBuffer();
+    return buffer;
   }
 }

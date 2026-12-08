@@ -4,7 +4,6 @@ export interface PositionResourceInterface {
     name: string;
     createdBy: string;
     updatedBy?: string;
-    employee?: string;
 }
 export interface PositionRow {
     rowNumber: number;

@@ -44,7 +44,9 @@ import { DiscountsModule } from './discounts/discounts.module.js';
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       autoLoadEntities: true,
-      synchronize: process.env.APP_ENV == 'dev' ? true : false,
+      synchronize: true,
+      ssl:
+        process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
     }),
     TypeOrmModule.forRoot({
       name: MSSQL_CONNECTION,

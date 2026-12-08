@@ -1,8 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsDateString, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 import { InactivationField } from '../interfaces/index.js';
 
-// Campos de payload no aplicables al tipo de la tarea devuelven 400
 export class UpdateTaskDto {
     @ApiPropertyOptional({ description: 'Nueva planificación semanal; el scheduled_at final debe caer en su semana', format: 'uuid', example: '3f2b8c1e-6d4a-4b9e-9c1a-2e7f5d8a9b10' })
     @IsOptional()
@@ -15,10 +14,11 @@ export class UpdateTaskDto {
     @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'scheduled_at debe tener el formato YYYY-MM-DD' })
     scheduled_at?: string;
 
-    @ApiPropertyOptional({ description: 'Nueva posición (solo alta y movimiento)', example: '4028898594b7f9660194b7fb5d7a0600' })
+    @ApiPropertyOptional({ description: 'Nueva posición en texto libre (solo movimiento); se guarda en last_name al ejecutar', example: 'POS-001' })
     @IsOptional()
     @IsString()
-    position_id?: string;
+    @IsNotEmpty()
+    position?: string;
 
     @ApiPropertyOptional({ description: 'Nuevo departamento (solo alta y movimiento)', example: '4028898594b7f9660194b7fb5d7a0300' })
     @IsOptional()
@@ -35,7 +35,7 @@ export class UpdateTaskDto {
     @IsString()
     name?: string;
 
-    @ApiPropertyOptional({ description: 'Nuevos apellidos (solo alta)', example: 'Pérez López' })
+    @ApiPropertyOptional({ description: 'Nueva posición del empleado, se guarda en last_name (solo alta)', example: 'POS-001' })
     @IsOptional()
     @IsString()
     lastName?: string;

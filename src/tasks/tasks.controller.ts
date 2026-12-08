@@ -45,8 +45,8 @@ export class TasksController {
   @ApiOperation({
     summary: 'Programar tareas desde Excel',
     description: 'Lee la primera hoja del archivo Excel (desde la fila 2) y programa una tarea por fila, todas en un mismo lote y dentro de una transacción. Columnas esperadas según el tipo: '
-      + 'creation (alta): posición (opcional), código, nombre, apellidos, código de departamento, nivel de acceso, fecha programada, semana, año; '
-      + 'movement (movimiento): posición, código, código de departamento, nivel de acceso, fecha programada, semana, año; '
+      + 'creation (alta): código, nombre, posición (se guarda en last_name), código de departamento, nivel de acceso, fecha programada, semana, año; '
+      + 'movement (movimiento): posición (texto libre, se guarda en last_name), código, código de departamento, nivel de acceso, fecha programada, semana, año; '
       + 'inactivate (baja): código, fecha programada, tipo de baja (PERMANENTE o TEMPORAL), semana, año. '
       + 'La fecha programada debe ser YYYY-MM-DD (o celda de fecha), hoy o posterior. Semana y año son opcionales (ambos o ninguno); si se indican, la planificación debe existir, se asocia a la tarea y la fecha debe caer dentro de esa semana. '
       + 'Los errores indican la fila ("Fila N: ...") y revierten toda la carga.',
@@ -79,7 +79,7 @@ export class TasksController {
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED_DESCRIPTION })
   @ApiForbiddenResponse({ description: FORBIDDEN_DESCRIPTION })
   @ApiNotFoundResponse({
-    description: 'No se encontró la hoja de Excel, o no existe el departamento ("El departamento <deptCode> no existe"), el nivel de acceso ("El nivel de acceso <nombre> no existe"), la posición ("La posición con código <code> no existe") o la planificación ("La planificación de la semana <semana> del <año> no existe")',
+    description: 'No se encontró la hoja de Excel, o no existe el departamento ("El departamento <deptCode> no existe"), el nivel de acceso ("El nivel de acceso <nombre> no existe") o la planificación ("La planificación de la semana <semana> del <año> no existe")',
   })
   @ApiInternalServerErrorResponse({ description: 'Error al guardar las tareas en la base de datos' })
   create(@Param('type') type: string, @UploadedFile() file: any, @GetUser() user: User) {
@@ -94,7 +94,7 @@ export class TasksController {
   @ApiOperation({
     summary: 'Programar alta',
     description: 'Crea una tarea de alta (`alta`, `pendiente`) dentro de una planificación. La foto es opcional: si se adjunta, se guarda o sobrescribe `<pin>.jpg`; si no existe al ejecutar la tarea, el error queda en `last_error`. '
-      + '`scheduled_at` debe ser hoy o posterior y estar dentro de la semana de la planificación. La posición es opcional; si se envía, su disponibilidad se valida al ejecutar.',
+      + '`scheduled_at` debe ser hoy o posterior y estar dentro de la semana de la planificación. La posición se envía como texto libre en `lastName` y se guarda en last_name.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -106,8 +106,7 @@ export class TasksController {
         planification_id: { type: 'string', format: 'uuid', example: '3f2b8c1e-6d4a-4b9e-9c1a-2e7f5d8a9b10' },
         pin: { type: 'string', example: '10045' },
         name: { type: 'string', example: 'Juan Carlos' },
-        lastName: { type: 'string', example: 'Pérez López' },
-        position_id: { type: 'string', example: '4028898594b7f9660194b7fb5d7a0600' },
+        lastName: { type: 'string', description: 'Posición del empleado (se guarda en last_name)', example: 'POS-001' },
         auth_dept_id: { type: 'string', example: '4028898594b7f9660194b7fb5d7a0300' },
         accLevelIds: { type: 'string', description: 'IDs separados por coma', example: '4028898594b7f9660194b7fb5d7a0430' },
         scheduled_at: { type: 'string', format: 'date', example: '2026-11-03' },
@@ -121,7 +120,7 @@ export class TasksController {
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED_DESCRIPTION })
   @ApiForbiddenResponse({ description: FORBIDDEN_DESCRIPTION })
-  @ApiNotFoundResponse({ description: 'No existe la planificación, el departamento, la posición o alguno de los niveles de acceso' })
+  @ApiNotFoundResponse({ description: 'No existe la planificación, el departamento o alguno de los niveles de acceso' })
   createCreation(@Body() createCreationTaskDto: CreateCreationTaskDto, @UploadedFile() file: any, @GetUser() user: User) {
     return this.tasksService.createCreation(createCreationTaskDto, file, user);
   }
@@ -133,7 +132,7 @@ export class TasksController {
     summary: 'Programar movimiento',
     description: 'Crea una tarea de movimiento (`movimiento`, `pendiente`) dentro de una planificación, cambiando posición, departamento y niveles de acceso del empleado indicado por `pin`. '
       + '`scheduled_at` debe ser hoy o posterior y estar dentro de la semana de la planificación. Al ejecutar se valida que el empleado exista (si no, la tarea queda `fallida` con `last_error`), '
-      + 'se guardan sus datos actuales en `previous` y se valida la disponibilidad de la posición.',
+      + 'se guardan sus datos actuales en `previous` y la nueva `position` (texto libre) se guarda en last_name.',
   })
   @ApiCreatedResponse({ description: 'Movimiento programado', type: TaskResponse })
   @ApiBadRequestResponse({
@@ -141,7 +140,7 @@ export class TasksController {
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED_DESCRIPTION })
   @ApiForbiddenResponse({ description: FORBIDDEN_DESCRIPTION })
-  @ApiNotFoundResponse({ description: 'No existe la planificación, el departamento, la posición o alguno de los niveles de acceso' })
+  @ApiNotFoundResponse({ description: 'No existe la planificación, el departamento o alguno de los niveles de acceso' })
   createMovement(@Body() createMovementTaskDto: CreateMovementTaskDto, @GetUser() user: User) {
     return this.tasksService.createMovement(createMovementTaskDto, user);
   }
@@ -209,7 +208,7 @@ export class TasksController {
   @ApiOperation({
     summary: 'Editar tarea',
     description: 'Edita una tarea en estado `pendiente`, incluido cambiarla de planificación. El payload se recalcula con los valores finales (enviados o actuales). '
-      + 'Campos permitidos según tipo: alta (position_id, auth_dept_id, accLevelIds, name, lastName), movimiento (position_id, auth_dept_id, accLevelIds), baja (ninguno de payload). '
+      + 'Campos permitidos según tipo: alta (auth_dept_id, accLevelIds, name, lastName), movimiento (position, auth_dept_id, accLevelIds), baja (ninguno de payload). '
       + 'El `scheduled_at` final debe ser hoy o posterior y, si la tarea queda con planificación, estar dentro de su semana. Las tareas de Excel sin planificación no validan semana.',
   })
   @ApiParam({
@@ -225,7 +224,7 @@ export class TasksController {
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED_DESCRIPTION })
   @ApiForbiddenResponse({ description: FORBIDDEN_DESCRIPTION })
-  @ApiNotFoundResponse({ description: 'No existe la tarea, la planificación, el empleado, el departamento, la posición o alguno de los niveles de acceso' })
+  @ApiNotFoundResponse({ description: 'No existe la tarea, la planificación, el departamento o alguno de los niveles de acceso' })
   update(@Param('id', ParseUUIDPipe) id: string, @Body() updateTaskDto: UpdateTaskDto) {
     return this.tasksService.update(id, updateTaskDto);
   }

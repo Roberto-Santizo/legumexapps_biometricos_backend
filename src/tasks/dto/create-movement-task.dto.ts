@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, Matches } from "class-validator";
+import { IsDateString, IsNotEmpty, IsOptional, IsString, Matches } from "class-validator";
 
 export class CreateMovementTaskDto {
     @ApiProperty({ description: 'ID de la planificación semanal', format: 'uuid', example: '3f2b8c1e-6d4a-4b9e-9c1a-2e7f5d8a9b10' })
@@ -11,9 +11,10 @@ export class CreateMovementTaskDto {
     @IsNotEmpty()
     pin: string;
 
-    @ApiProperty({ description: 'ID de la nueva posición (32 caracteres); su disponibilidad se valida al ejecutar la tarea', example: '4028898594b7f9660194b7fb5d7a0600' })
+    @ApiProperty({ description: 'Nueva posición del empleado (texto libre); al ejecutar la tarea se guarda en last_name', example: 'POS-001' })
     @IsString()
-    position_id: string;
+    @IsNotEmpty()
+    position: string;
 
     @ApiProperty({ description: 'ID del nuevo departamento (32 caracteres)', example: '4028898594b7f9660194b7fb5d7a0300' })
     @IsString()

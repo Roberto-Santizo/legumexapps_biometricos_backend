@@ -3,7 +3,6 @@ import { BadRequestException, Injectable, InternalServerErrorException, Logger }
 import { DashboardQueryDto } from './dto/index.js';
 import {
   DashboardEmployeesInterface,
-  DashboardPositionsInterface,
   DashboardSummaryInterface,
   DashboardTasksInterface,
   DashboardTransactionsInterface,
@@ -19,13 +18,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MSSQL_CONNECTION } from '../common/constants/connections.js';
 import { Photo } from '../photos/entities/photo.entity.js';
-import { Position } from '../position/entities/position.entity.js';
 import { Task, TaskStatusEnum, TaskTypeEnum } from '../tasks/entities/task.entity.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_RANGE_DAYS = 30;
 const MAX_RANGE_DAYS = 366;
-const VACANT_LIST_LIMIT = 50;
 const TASK_LIST_LIMIT = 10;
 
 type CountRow = { total: number | string | null };
@@ -48,9 +45,6 @@ export class DashboardService {
     @InjectRepository(AuthDepartment, MSSQL_CONNECTION)
     private readonly authDepartmentRepository: Repository<AuthDepartment>,
 
-    @InjectRepository(Position, MSSQL_CONNECTION)
-    private readonly positionRepository: Repository<Position>,
-
     @InjectRepository(Task)
     private readonly taskRepository: Repository<Task>,
 
@@ -66,8 +60,6 @@ export class DashboardService {
       const [
         employees_total,
         departments_total,
-        positions_total,
-        positions_occupied,
         transactionsToday,
         tasks_pending,
         tasks_failed,
@@ -76,8 +68,6 @@ export class DashboardService {
       ] = await Promise.all([
         this.employeeRepository.createQueryBuilder('employee').getCount(),
         this.authDepartmentRepository.createQueryBuilder('department').getCount(),
-        this.positionRepository.createQueryBuilder('position').getCount(),
-        this.countOccupiedPositions(),
         this.countTransactions(today),
         this.countTasksByStatus(TaskStatusEnum.pending),
         this.countTasksByStatus(TaskStatusEnum.failed),
@@ -92,9 +82,6 @@ export class DashboardService {
       return {
         employees_total,
         departments_total,
-        positions_total,
-        positions_occupied,
-        positions_vacant: positions_total - positions_occupied,
         transactions_today: transactionsToday.total,
         employees_marked_today: transactionsToday.unique_employees,
         tasks_pending,
@@ -109,12 +96,8 @@ export class DashboardService {
 
   async getEmployees(): Promise<DashboardEmployeesInterface> {
     try {
-      const [total, with_position, byDepartment] = await Promise.all([
+      const [total, byDepartment] = await Promise.all([
         this.employeeRepository.createQueryBuilder('employee').getCount(),
-        this.employeeRepository
-          .createQueryBuilder('employee')
-          .where('employee.position_id IS NOT NULL')
-          .getCount(),
         this.authDepartmentRepository
           .createQueryBuilder('department')
           .leftJoin('department.employees', 'employee')
@@ -131,35 +114,10 @@ export class DashboardService {
 
       return {
         total,
-        with_position,
-        without_position: total - with_position,
         by_department: byDepartment.map(row => ({ ...row, total: this.toNumber(row.total) })),
       };
     } catch (error) {
       this.handleError(error, 'las métricas de empleados');
-    }
-  }
-
-  async getPositions(): Promise<DashboardPositionsInterface> {
-    try {
-      const [total, occupied, vacant_list] = await Promise.all([
-        this.positionRepository.createQueryBuilder('position').getCount(),
-        this.countOccupiedPositions(),
-        this.positionRepository
-          .createQueryBuilder('position')
-          .leftJoin('position.employee', 'employee')
-          .select('position.id', 'id')
-          .addSelect('position.code', 'code')
-          .addSelect('position.name', 'name')
-          .where('employee.id IS NULL')
-          .orderBy('position.sort', 'ASC')
-          .limit(VACANT_LIST_LIMIT)
-          .getRawMany<{ id: string; code: string; name: string }>(),
-      ]);
-
-      return { total, occupied, vacant: total - occupied, vacant_list };
-    } catch (error) {
-      this.handleError(error, 'las métricas de posiciones');
     }
   }
 
@@ -264,13 +222,6 @@ export class DashboardService {
     } catch (error) {
       this.handleError(error, 'las métricas de tareas');
     }
-  }
-
-  private countOccupiedPositions() {
-    return this.positionRepository
-      .createQueryBuilder('position')
-      .innerJoin('position.employee', 'employee')
-      .getCount();
   }
 
   private countTasksByStatus(status: TaskStatusEnum) {

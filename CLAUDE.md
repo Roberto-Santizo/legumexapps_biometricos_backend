@@ -16,7 +16,7 @@ API messages and Swagger texts are in **Spanish**.
 
 ```bash
 yarn install
-docker-compose up -d          # Postgres 18 on :5432, data in ./postgres; reads DB_PASSWORD/DB_NAME/APP_NAME from .env
+docker-compose up -d          # Postgres 18, host port ${DB_PORT} -> 5432, data in ./postgres; reads DB_PORT/DB_PASSWORD/DB_NAME/APP_NAME from .env
 yarn start:dev                # watch mode; serves on PORT (default 3000) under /api prefix
 yarn build                    # nest build -> dist/
 yarn lint                     # oxlint --type-aware src/ test/
@@ -29,7 +29,7 @@ yarn test:e2e                 # **/*.e2e-spec.ts (vitest.config.e2e.ts); needs l
 
 Swagger UI: `http://localhost:3000/api/docs` (bearer auth enabled).
 
-Setup: copy `.env.example` -> `.env`. Besides `APP_*`, `DB_*`, `JWT_SECRET`, it needs `MSSQL_*`, `ZKBIO_*`, `STORAGE_*`/`AWS_*`/`S3_*`, `MS_GRAPH_*`. `.env.example` is **missing** the fincas vars read in code: `MSSQL_FINCAS_HOST/PORT/NAME/USERNAME/PASSWORD`, `MSSQL_FINCAS_BASE_URL`, `MSSQL_FINCAS_TOKEN`, `MSSQL_FINCAS_TLS_REJECT_UNAUTHORIZED`. For local dev without AWS set `STORAGE_DRIVER=local` + `STORAGE_SIGNING_KEY` (>= 32 chars).
+Setup: copy `.env.example` -> `.env`. Groups: `APP_*`, `DB_*` (app default `DB_PORT` is 54323 if unset), `MSSQL_*`, `MSSQL_FINCAS_*`, `ZKBIO_*`, `MS_GRAPH_*`, `STORAGE_*`/`AWS_*`/`S3_*`, `ROOT_USER*` (seeder), `JWT_SECRET`. Read in code but **not** in `.env.example`: `PORT`, `MSSQL_FINCAS_TLS_REJECT_UNAUTHORIZED`, `S3_ENDPOINT`, `PHOTOS_CDN_URL` (photos get a public URL only when set, else presigned). For local dev without AWS set `STORAGE_DRIVER=local` + `STORAGE_SIGNING_KEY` (>= 32 chars).
 
 ## Module system (ESM)
 
@@ -43,7 +43,7 @@ The API is an admin layer over two third-party biometric systems: **ZKBioAccess*
 
 | Connection | Name const (`common/constants/connections.ts`) | Owns | synchronize |
 |---|---|---|---|
-| Postgres (default) | — | app's own tables: `User`, `Task`, `Photo` | only when `APP_ENV=dev` (no migrations exist) |
+| Postgres (default) | — | app's own tables: `User`, `Task`, `Photo`, `Planification`, `Permission`, `Discount` | only when `APP_ENV=dev` (no migrations exist) |
 | MSSQL ZKBioAccess | `MSSQL_CONNECTION` | `pers_person`, `pers_position`, `auth_department`, `acc_*`, `pers_leaveperson`, `acc_transaction` | never |
 | MSSQL BioTime | `MSSQL_FINCAS_CONNECTION` | `personnel_*`, `iclock_terminal` | never |
 
@@ -58,7 +58,15 @@ The API is an admin layer over two third-party biometric systems: **ZKBioAccess*
 
 ### Deferred tasks (`src/tasks/`)
 
-`POST /api/tasks/upload/:type` takes an Excel file (exceljs) and stores `Task` rows (types: creation, inactivate, movement) in Postgres. `CronService` runs daily at 05:00 America/Guatemala, executes pending tasks against ZKBioAccess, and sets status `completed`/`failed` + `last_error`.
+`Task` rows (types: `creation`, `inactivate`, `movement`) live in Postgres with a `scheduled_at` date and optional `planification_id` (-> `Planification`). Created in bulk via `POST /api/tasks/upload/:type` (Excel, exceljs) or one at a time via `POST /api/tasks/creation|movement|inactivate`.
+
+`CronService` runs daily at 05:00 America/Guatemala: takes `pending` tasks with `scheduled_at <= today`, runs them in order creation -> inactivate -> movement against ZKBioAccess, and saves status `completed`/`failed`, `last_error`, `executed_at`, `attempts` (movement also stores the employee's `previous` state). Creation reactivates the employee if they are in `pers_leaveperson` (`InactiveEmployeesService.reActivateWithPhoto`), otherwise uploads the photo from the `photos` disk.
+
+### Excel
+
+- Reports: extend abstract `Excel<T>` (`common/classes/excel.class.ts`) with `title()`, `headings()`, `map(row)` (or override `build()`), then `toWorkbook()`. Examples: `discounts/reports/`, `employee-transactions/reports/`.
+- Imports: reader helpers parse uploads (`tasks/helpers/task-service.helpers.ts`, `position/helpers/position-excel.reader.ts`); `position` validates rows with `PositionUploadValidatorService` before `PositionFactoryService` builds entities (`POST /api/position/uploadPositions`).
+- `common/helpers/chunk.ts` splits arrays for batched DB/API calls.
 
 ### Storage (`common/config/storage.config.ts`)
 
@@ -76,7 +84,8 @@ Two disks: `photos` (employee photos, key `<pin>.jpg`) and `private` (default). 
 - `JwtStrategy` validates bearer payload `{ id }`, loads `User` from Postgres, rejects inactive users; result is `req.user`.
 - `@Auth(...roles: ValidRoles[])` = `RoleProtected` + `AuthGuard()` + `UserRoleGuard`. No roles = any authenticated user. Use it instead of wiring guards manually. Feature modules must import `AuthModule` to use it.
 - `@GetUser()` returns `req.user` (passed to services for audit fields like creator/updater name).
-- `ValidRoles`: `admin`, `rrhh`, `user` (`auth/interfaces/interfaces.ts`).
+- `ValidRoles`: `admin`, `rrhh`, `fincas`, `user`, `merlot` (`auth/interfaces/interfaces.ts`). `merlot` is used by `discounts`.
+- Seeder: `GET /api/seeder` (no auth, only when `APP_ENV=dev`) registers the root user from `ROOT_USER`/`ROOT_USER_EMAIL`/`ROOT_USER_PASSWORD`.
 - Password hashing via `AuthEncryptationService` (bcrypt) implementing abstract `AuthEncryptionService`.
 
 ### Feature module conventions
@@ -84,6 +93,7 @@ Two disks: `photos` (employee photos, key `<pin>.jpg`) and `private` (default). 
 - Folders: `dto/`, `entities/`, `interfaces/`, `resources/` (sometimes `resource/` or `responses/`), `services/`, `helpers/`.
 - Never return entities directly. `resources/*.resource.ts` are static mapper classes (`Resource.collection(entities)`) returning plain objects typed by `interfaces/`; `resources/*.response.ts` are Swagger classes (`@ApiProperty`) implementing those interfaces, used in `@ApiOkResponse({ type })`.
 - Controllers are fully documented with Swagger decorators (`@ApiTags`, `@ApiOperation`, `@ApiParam`, error responses). The `/documentation [module]` skill in `.claude/skills/documentation/` does this for a module.
+- Large features: `/spec` designs a spec, `/spec-impl <NN-spec-name>` implements an approved one on its own branch (`.claude/skills/spec*/`).
 - File uploads: `FileInterceptor` with filters from `common/helpers/` (`imageFilter`, xlsx filter).
 - Circular deps exist (`EmployeesModule` <-> `InactiveEmployeesModule`) via `forwardRef`.
 
@@ -91,3 +101,5 @@ Two disks: `photos` (employee photos, key `<pin>.jpg`) and `private` (default). 
 
 - `test/app.e2e-spec.ts` is the Nest scaffold test (expects `GET /` -> "Hello World!"); there is no AppController, so it fails as-is.
 - No unit tests exist yet.
+- `SeederService` registers the root user with role `'administrator'`, which is not a `ValidRoles` value (`admin`), so that user fails role-protected routes.
+- `.env.example` declares `STORAGE_DRIVER` twice and has `AWS_REGION=-east-1` (typo).

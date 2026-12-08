@@ -45,7 +45,7 @@ export class EmployeesController {
   @UseInterceptors(FileInterceptor('file', { fileFilter: imageFilter }))
   @ApiOperation({
     summary: 'Crear empleado',
-    description: 'Valida que el PIN no exista, envía el empleado a la API de ZKBioAccess (/person/add) y, si se envía position_id, valida que la posición exista y no tenga empleado asignado y se la asigna. Si se envía foto, se incluye como personPhoto y se guarda en el almacenamiento de fotos como <pin>.jpg; un archivo que no sea imagen se ignora.',
+    description: 'Valida que el PIN no exista y envía el empleado a la API de ZKBioAccess (/person/add). La posición se envía como texto libre en `lastName` y se guarda en el campo de apellidos (last_name). Si se envía foto, se incluye como personPhoto y se guarda en el almacenamiento de fotos como <pin>.jpg; un archivo que no sea imagen se ignora.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -55,11 +55,10 @@ export class EmployeesController {
       required: ['name', 'lastName', 'pin', 'deptCode', 'accLevelIds'],
       properties: {
         name: { type: 'string', minLength: 10, example: 'Juan Carlos' },
-        lastName: { type: 'string', minLength: 5, example: 'Pérez López' },
+        lastName: { type: 'string', minLength: 5, example: 'POS-001', description: 'Posición del empleado (se guarda en last_name)' },
         pin: { type: 'string', minLength: 5, example: '10045' },
         deptCode: { type: 'string', example: 'PROD01' },
         accLevelIds: { type: 'string', minLength: 10, example: '4028898594b7f9660194b7fb5d7a0430' },
-        position_id: { type: 'string', example: '4028898594b7f9660194b7fb5d7a0600' },
         accStartTime: { type: 'string', example: '2026-10-15 08:00:00' },
         accEndTime: { type: 'string', example: '2027-10-15 18:00:00' },
         file: { type: 'string', format: 'binary' },
@@ -71,9 +70,8 @@ export class EmployeesController {
     schema: { type: 'string', example: 'Empleado Creado Correctamente' },
   })
   @ApiBadRequestResponse({
-    description: 'Datos inválidos (validación del body o propiedades no permitidas), el empleado con código <pin> ya existe, la posición <code> ya cuenta con un empleado asignado, ZKBioAccess rechazó el empleado (mensaje de ZKBioAccess) o rechazó la foto porque no se detectó el rostro',
+    description: 'Datos inválidos (validación del body o propiedades no permitidas), el empleado con código <pin> ya existe, ZKBioAccess rechazó el empleado (mensaje de ZKBioAccess) o rechazó la foto porque no se detectó el rostro',
   })
-  @ApiNotFoundResponse({ description: 'La posición con ID <position_id> no existe' })
   @ApiInternalServerErrorResponse({
     description: 'Error inesperado al crear el empleado ("Hubo un error")',
   })
@@ -86,7 +84,7 @@ export class EmployeesController {
   @UseInterceptors(FileInterceptor('file', { fileFilter: imageFilter }))
   @ApiOperation({
     summary: 'Actualizar empleado',
-    description: 'Valida que la posición exista y no tenga otro empleado asignado, envía el empleado (con el PIN existente) a ZKBioAccess (/person/add) y asigna la posición. Si se envía foto, se incluye como personPhoto y se guarda como <pin>.jpg; un archivo que no sea imagen se ignora.',
+    description: 'Envía el empleado (con el PIN existente) a ZKBioAccess (/person/add). La posición se envía como texto libre en `lastName` y se guarda en el campo de apellidos (last_name). Si se envía foto, se incluye como personPhoto y se guarda como <pin>.jpg; un archivo que no sea imagen se ignora.',
   })
   @ApiParam({
     name: 'id',
@@ -99,13 +97,12 @@ export class EmployeesController {
     description: 'Datos del empleado e imagen opcional (jpg, jpeg, png o gif)',
     schema: {
       type: 'object',
-      required: ['name', 'lastName', 'deptCode', 'accLevelIds', 'position_id'],
+      required: ['name', 'lastName', 'deptCode', 'accLevelIds'],
       properties: {
         name: { type: 'string', minLength: 10, example: 'Juan Carlos' },
-        lastName: { type: 'string', minLength: 5, example: 'Pérez López' },
+        lastName: { type: 'string', minLength: 5, example: 'POS-001', description: 'Posición del empleado (se guarda en last_name)' },
         deptCode: { type: 'string', example: 'PROD01' },
         accLevelIds: { type: 'string', minLength: 10, example: '4028898594b7f9660194b7fb5d7a0430' },
-        position_id: { type: 'string', example: '4028898594b7f9660194b7fb5d7a0600' },
         accStartTime: { type: 'string', example: '2026-10-15 08:00:00' },
         accEndTime: { type: 'string', example: '2027-10-15 18:00:00' },
         file: { type: 'string', format: 'binary' },
@@ -117,9 +114,9 @@ export class EmployeesController {
     schema: { type: 'string', example: 'Empleado Actualizado Correctamente' },
   })
   @ApiBadRequestResponse({
-    description: 'Datos inválidos (validación del body o propiedades no permitidas; el PIN no se acepta), la posición <code> ya cuenta con un empleado asignado, ZKBioAccess rechazó el empleado (mensaje de ZKBioAccess) o rechazó la foto porque no se detectó el rostro',
+    description: 'Datos inválidos (validación del body o propiedades no permitidas; el PIN no se acepta), ZKBioAccess rechazó el empleado (mensaje de ZKBioAccess) o rechazó la foto porque no se detectó el rostro',
   })
-  @ApiNotFoundResponse({ description: 'El usuario con ID <id> no existe, o la posición con ID <position_id> no existe' })
+  @ApiNotFoundResponse({ description: 'El usuario con ID <id> no existe' })
   @ApiInternalServerErrorResponse({
     description: 'Error inesperado al actualizar el empleado ("Hubo un error")',
   })
@@ -140,13 +137,13 @@ export class EmployeesController {
   }
 
   @Get('/getEmployeesByLineCode/:code')
-  findEmployeesByLineCode(@Param('code') pos: string){
+  findEmployeesByLineCode(@Param('code') pos: string) {
     return this.employeesService.findEmployeesByLineCode(pos);
   }
 
   @Get('/getEmployeesByDepartmentCode/:code')
-   @Auth(ValidRoles.admin, ValidRoles.rrhh)
-  findEmployeesByDepartmentCode(@Param('code') pos: string){
+  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  findEmployeesByDepartmentCode(@Param('code') pos: string) {
     return this.employeesService.findEmployeesByDepartmentCode(pos);
   }
 
@@ -240,9 +237,9 @@ export class EmployeesController {
     description: 'No se envió archivo o no es una imagen válida ("Make sure that the file exists and is an image"), o ZKBioAccess rechazó la foto (mensaje de ZKBioAccess, p. ej. no se detectó el rostro)',
   })
   @ApiNotFoundResponse({ description: 'El usuario con código <pin> no existe' })
-  updateEmployeePhoto(@UploadedFile() file: any, @Param('pin') id: string) {
+  updateEmployeePhoto(@UploadedFile() file: any, @Param('pin') id: string, @GetUser() user: User) {
     if (!file) throw new BadRequestException("Make sure that the file exists and is an image");
-    return this.employeesService.updateEmployeePhoto(id, file);
+    return this.employeesService.updateEmployeePhoto(id, file, user);
   }
 
   @Delete(':pin')
@@ -269,5 +266,26 @@ export class EmployeesController {
   })
   remove(@Param('pin') pin: string, @GetUser() user: User) {
     return this.employeesService.remove(pin, user);
+  }
+
+  @Post('/exportEmployees')
+  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @ApiOperation({
+    summary: 'Exportar empleados',
+    description: 'Genera un archivo Excel (hoja "Empleados" con código y nombre) con todos los empleados registrados en ZKBioAccess (pers_person). El archivo se devuelve como un Buffer serializado en JSON.',
+  })
+  @ApiCreatedResponse({
+    description: 'Archivo Excel (.xlsx) generado, serializado como Buffer',
+    schema: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', example: 'Buffer' },
+        data: { type: 'array', items: { type: 'integer' }, example: [80, 75, 3, 4] },
+      },
+    },
+  })
+  @ApiInternalServerErrorResponse({ description: 'Error al consultar los empleados o al generar el archivo Excel' })
+  exportEmployees() {
+    return this.employeesService.exportEmployees();
   }
 }
