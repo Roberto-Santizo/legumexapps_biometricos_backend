@@ -87,6 +87,15 @@ export class PhotosService {
     return photo;
   }
 
+  async updatePhotoByPin(code: string, file: any, user: User) {
+    const photo = await this.getPhotoByCode(code);
+    if (!photo) {
+      await this.create({ code }, user, file);
+    } else {
+      await this.update(photo.id, file);
+    }
+  }
+
   async findBuffer(key: string) {
     const exists = await this.photos.exists(`${key}.jpg`);
     if (!exists) return null;

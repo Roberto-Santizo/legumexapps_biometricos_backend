@@ -237,9 +237,9 @@ export class EmployeesController {
     description: 'No se envió archivo o no es una imagen válida ("Make sure that the file exists and is an image"), o ZKBioAccess rechazó la foto (mensaje de ZKBioAccess, p. ej. no se detectó el rostro)',
   })
   @ApiNotFoundResponse({ description: 'El usuario con código <pin> no existe' })
-  updateEmployeePhoto(@UploadedFile() file: any, @Param('pin') id: string) {
+  updateEmployeePhoto(@UploadedFile() file: any, @Param('pin') id: string, @GetUser() user: User) {
     if (!file) throw new BadRequestException("Make sure that the file exists and is an image");
-    return this.employeesService.updateEmployeePhoto(id, file);
+    return this.employeesService.updateEmployeePhoto(id, file, user);
   }
 
   @Delete(':pin')
