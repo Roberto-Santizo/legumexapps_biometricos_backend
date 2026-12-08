@@ -42,9 +42,6 @@ export class EmployeesService {
     private readonly emailService: EmailService,
     private readonly inactiveEmployeeService: InactiveEmployeesService,
     private readonly photosService: PhotosService,
-
-    @InjectDisk('photos')
-    private readonly photos: StorageDisk,
   ) { }
 
   async create(createEmployeeDto: CreateEmployeeDto, file: any, user: User) {
@@ -57,7 +54,7 @@ export class EmployeesService {
       return 'Empleado Creado Correctamente';
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      console.log(error);
+      this.logger.log('Error al crear o actualizar empleado');
       throw new InternalServerErrorException('Hubo un error');
     }
   }
@@ -159,13 +156,14 @@ export class EmployeesService {
     return 'Empleado Dado de baja permanentemente';
   }
 
-  async updateEmployeePhoto(pin: string, file: any) {
+  async updateEmployeePhoto(pin: string, file: any, user: User) {
     await this.findOneByPin(pin);
+
     const base64 = imageToBase64(file);
     const flag = await this.zkBioaccessService.updateEmployeePhoto(pin, base64);
 
     if (!flag) throw new BadRequestException("Hubo un error al actualizar la foto del empleado, asegurese que el rostro aparezca dentro de la misma");
-    await this.photos.put(`${pin}.jpg`, file.buffer, { contentType: file.mimetype });
+    await this.photosService.updatePhotoByPin(pin, file, user);
 
     return 'Foto actualizada correctamente';
   }

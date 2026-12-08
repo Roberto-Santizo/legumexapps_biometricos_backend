@@ -148,8 +148,9 @@ export class CronService {
             const warning = inactiveEmployeeExists ? await this.inactiveEmployeesService.reActivateWithPhoto(task.pin) : null;
 
             const data = task.payload as CreationPayload;
+            const photo = await this.photosService.getBuffer(task.pin);
 
-            const image = inactiveEmployeeExists ? undefined : imageBufferToBase64(await this.photosService.getBuffer(task.pin));
+            const image = inactiveEmployeeExists ? undefined : imageBufferToBase64(photo);
 
             await this.employeesService.createOrUpdate({
                 pin: data.pin,
