@@ -12,6 +12,7 @@ import { MSSQL_CONNECTION } from '../common/constants/connections.js';
 import { Repository } from 'typeorm';
 import { UpdateAuthDepartmentDto } from './dto/update-auth-department.dto.js';
 import { User } from '../auth/entities/user.entity.js';
+import { DepartmentsReport } from './reports/department.report.js';
 
 @Injectable()
 export class AuthDepartmentService {
@@ -96,5 +97,11 @@ export class AuthDepartmentService {
   async remove(id: string) {
     const department = await this.findOne(id);
     await this.authDepartmentRepository.delete(department.id);
+  }
+
+  async exportDepartments(){
+    const departments = await this.authDepartmentRepository.find({ select: { code: true, name: true } })
+    const buffer = await new DepartmentsReport(departments).toBuffer();
+    return buffer;
   }
 }

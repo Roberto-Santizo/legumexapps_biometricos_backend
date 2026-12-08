@@ -112,4 +112,25 @@ export class AuthDepartmentController {
   remove(@Param('id') id: string) {
     return this.authDepartmentService.remove(id);
   }
+
+  @Post('/exportDepartments')
+  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @ApiOperation({
+    summary: 'Exportar departamentos',
+    description: 'Genera un archivo Excel (hoja "Departamentos" con código y nombre) con todos los departamentos registrados en ZKBioAccess (auth_department). El archivo se devuelve como un Buffer serializado en JSON.',
+  })
+  @ApiCreatedResponse({
+    description: 'Archivo Excel (.xlsx) generado, serializado como Buffer',
+    schema: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', example: 'Buffer' },
+        data: { type: 'array', items: { type: 'integer' }, example: [80, 75, 3, 4] },
+      },
+    },
+  })
+  @ApiInternalServerErrorResponse({ description: 'Error al consultar los departamentos o al generar el archivo Excel' })
+  exportDepartments() {
+    return this.authDepartmentService.exportDepartments();
+  }
 }
