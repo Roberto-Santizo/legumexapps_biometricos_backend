@@ -81,7 +81,7 @@ export class EmployeesService {
   async findAll(employeesQueryDto: EmployeesQueryDto) {
     const { limit = 10, offset = 0, auth_dept_code, ...filters } = employeesQueryDto;
 
-    const where = this.filters.buildWhere<Employee, Omit<EmployeesQueryDto, 'auth_dept_code'>>(filters, { like: ['name', 'auth_dept_id', 'pin'] });
+    const where = this.filters.buildWhere<Employee, Omit<EmployeesQueryDto, 'auth_dept_code'>>(filters, { like: ['name', 'auth_dept_id', 'pin', 'last_name'] });
 
     if (auth_dept_code) where.authDepartment = { code: auth_dept_code };
 
