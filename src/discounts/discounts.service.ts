@@ -11,6 +11,8 @@ import { UpdateDiscountDto } from './dto/update-discount.dto.js';
 import { GenerateTransactionsReportDto } from '../common/dto/generate-transactions-report.dto.js';
 import { DiscountsReport } from './reports/discounts.report.js';
 import { DateHandlerService } from '../common/services/date-handler.service.js';
+import { User } from '../auth/entities/user.entity.js';
+import { DiscountResource } from './resources/discount.resource.js';
 
 @Injectable()
 export class DiscountsService {
@@ -23,21 +25,19 @@ export class DiscountsService {
     private readonly filters: Filters,
   ) { }
 
-  async create(createDiscountDto: CreateDiscountDto) {
-
-    if (!createDiscountDto.date) {
-      createDiscountDto.date = this.dateService.getCurrentDate('yyyy-MM-dd');
-    }
+  async create(createDiscountDto: CreateDiscountDto, user: User) {
+    if (!createDiscountDto.date) createDiscountDto.date = this.dateService.getCurrentDate('yyyy-MM-dd');
 
     await this.employeeService.findOneByPin(createDiscountDto.code);
-    const discount = this.discountRepository.create(createDiscountDto);
+
+    const discount = this.discountRepository.create({ ...createDiscountDto, createdBy: user });
     await this.discountRepository.save(discount);
-    return discount;
+    return DiscountResource.toJson(discount)
   }
 
-  async findAll(discountQueryDto: DiscountQueryDto) {
+  async findAll(discountQueryDto: DiscountQueryDto, user: User) {
     const { limit = 10, offset = 0 } = discountQueryDto;
-    const where = this.filters.buildWhere<Discount, DiscountQueryDto>(discountQueryDto, { like: ['code'], date: ['date'] });
+    const where = this.filters.buildWhere<Discount, DiscountQueryDto>(discountQueryDto, { like: ['code', 'place'], date: ['date'] });
 
     const [discounts, total] = await this.discountRepository.findAndCount({
       take: limit,
@@ -45,7 +45,7 @@ export class DiscountsService {
       where
     });
 
-    return paginate(discounts, total, limit, offset);
+    return paginate(DiscountResource.collection(discounts), total, limit, offset);
   }
 
   async findOne(id: string) {
@@ -53,7 +53,7 @@ export class DiscountsService {
 
     if (!discount) throw new NotFoundException(`El descuento con ID ${id} no existe`);
 
-    return discount;
+    return DiscountResource.toJson(discount);
   }
 
   async update(id: string, updateDiscountDto: UpdateDiscountDto) {
@@ -61,7 +61,7 @@ export class DiscountsService {
     if (!discount) throw new NotFoundException(`El descuento con ID ${id} no existe`);
 
     await this.discountRepository.save(discount);
-    return discount;
+    return DiscountResource.toJson(discount)
   }
 
   async remove(id: string) {
@@ -72,7 +72,9 @@ export class DiscountsService {
   }
 
   async getDiscountReport(generateTransactionsDto: GenerateTransactionsReportDto) {
-    const discounts = await this.discountRepository.find({ select: { code: true, amount: true, date: true }, where: { date: Between(generateTransactionsDto.start_date, generateTransactionsDto.end_date) } });
+    const { place } = generateTransactionsDto;
+    const where = place ? { date: Between(generateTransactionsDto.start_date, generateTransactionsDto.end_date), place } : { date: Between(generateTransactionsDto.start_date, generateTransactionsDto.end_date) }
+    const discounts = await this.discountRepository.find({ select: { code: true, amount: true, date: true }, where });
     const buffer = await new DiscountsReport(discounts).toBuffer();
     return buffer;
   }

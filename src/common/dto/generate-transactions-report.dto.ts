@@ -1,6 +1,6 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsDate } from "class-validator";
+import { IsDate, IsInt, IsOptional, Max, Min } from "class-validator";
 
 export class GenerateTransactionsReportDto {
     @ApiProperty({
@@ -22,4 +22,16 @@ export class GenerateTransactionsReportDto {
     @IsDate()
     @Type(() => Date)
     end_date: Date;
+
+    @ApiPropertyOptional({
+        description: 'Solo reporte de descuentos: filtra por planta (1 = Planta Tejar, 2 = Planta Parramos). Si se omite incluye todas',
+        type: Number,
+        enum: [1, 2],
+        example: 1,
+    })
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(2)
+    place: number;
 }

@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional } from "class-validator";
+import { IsInt, IsOptional, Max, Min } from "class-validator";
 import { PaginationDto } from "../../common/dto/pagination.dto.js";
+import { Type } from "class-transformer";
 
 export class DiscountQueryDto extends PaginationDto {
     @ApiPropertyOptional({
@@ -18,4 +19,17 @@ export class DiscountQueryDto extends PaginationDto {
     })
     @IsOptional()
     date: string;
+
+    @ApiPropertyOptional({
+        description: 'Filtra por planta del descuento: 1 = Planta Tejar, 2 = Planta Parramos',
+        type: Number,
+        enum: [1, 2],
+        example: 1,
+    })
+    @IsOptional()
+    @IsInt()
+    @Type(() => Number)
+    @Min(1)
+    @Max(2)
+    place: number;
 }

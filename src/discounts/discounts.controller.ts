@@ -15,12 +15,14 @@ import {
 } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../common/decorators/index.js';
 import { CreateDiscountDto } from './dto/create-discount.dto.js';
-import { Discount } from './entities/discount.entity.js';
+import { DiscountResponse } from './resources/discount.response.js';
 import { DiscountQueryDto } from './dto/discount-query.dto.js';
 import { DiscountsService } from './discounts.service.js';
 import { GenerateTransactionsReportDto } from '../common/dto/generate-transactions-report.dto.js';
 import { UpdateDiscountDto } from './dto/update-discount.dto.js';
 import { ValidRoles } from '../auth/interfaces/interfaces.js';
+import { GetUser } from '../auth/decorators/get-user.decorator.js';
+import { User } from '../auth/entities/user.entity.js';
 
 @ApiTags('Descuentos')
 @ApiBearerAuth()
@@ -35,38 +37,38 @@ export class DiscountsController {
   @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.merlot)
   @ApiOperation({
     summary: 'Crear descuento',
-    description: 'Registra un descuento para un empleado. El código debe corresponder al pin de un empleado existente en ZKBioAccess.',
+    description: 'Registra un descuento para un empleado. El código debe corresponder al pin de un empleado existente en ZKBioAccess. `place` indica la planta del descuento (1 = Planta Tejar, 2 = Planta Parramos). Si no se envía `date` se usa la fecha actual. El usuario autenticado queda registrado como `createdBy`.',
   })
-  @ApiCreatedResponse({ description: 'Descuento creado', type: Discount })
-  @ApiBadRequestResponse({ description: 'Body inválido (código, monto menor a 0.1, fecha inválida o propiedades no permitidas)' })
+  @ApiCreatedResponse({ description: 'Descuento creado', type: DiscountResponse })
+  @ApiBadRequestResponse({ description: 'Body inválido (código, monto menor a 0.1, fecha inválida, place ausente o distinto de 1 o 2, o propiedades no permitidas)' })
   @ApiForbiddenResponse({ description: 'El usuario autenticado no tiene el rol admin, rrhh o merlot ("Unauthorized")' })
   @ApiNotFoundResponse({ description: 'No existe un empleado con el código indicado ("El usuario con código <code> no existe")' })
   @ApiInternalServerErrorResponse({ description: 'Error al guardar el descuento en la base de datos' })
-  create(@Body() createDiscountDto: CreateDiscountDto) {
-    return this.discountsService.create(createDiscountDto);
+  create(@Body() createDiscountDto: CreateDiscountDto, @GetUser() user: User) {
+    return this.discountsService.create(createDiscountDto, user);
   }
 
   @Get()
   @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.merlot)
   @ApiOperation({
     summary: 'Listar descuentos',
-    description: 'Devuelve los descuentos paginados, con filtros opcionales por código (búsqueda parcial) y fecha. La respuesta incluye `data`, `total`, `totalPages` y `currentPage`.',
+    description: 'Devuelve los descuentos paginados, con filtros opcionales por código (búsqueda parcial), fecha y planta (`place`). Cada descuento incluye en `createdBy` el nombre del usuario que lo registró. La respuesta incluye `data`, `total`, `totalPages` y `currentPage`.',
   })
-  @ApiPaginatedResponse(Discount, 'Listado paginado de descuentos')
+  @ApiPaginatedResponse(DiscountResponse, 'Listado paginado de descuentos')
   @ApiBadRequestResponse({
-    description: "Parámetros de consulta inválidos o no permitidos, o fecha inválida en date (\"Fecha inválida en 'date': <valor>\")",
+    description: "Parámetros de consulta inválidos o no permitidos, place distinto de 1 o 2, o fecha inválida en date (\"Fecha inválida en 'date': <valor>\")",
   })
   @ApiForbiddenResponse({ description: 'El usuario autenticado no tiene el rol admin, rrhh o merlot ("Unauthorized")' })
   @ApiInternalServerErrorResponse({ description: 'Error al consultar los descuentos en la base de datos' })
-  findAll(@Query() discountQueryDto: DiscountQueryDto) {
-    return this.discountsService.findAll(discountQueryDto);
+  findAll(@Query() discountQueryDto: DiscountQueryDto, @GetUser() user: User) {
+    return this.discountsService.findAll(discountQueryDto, user);
   }
 
   @Get(':id')
   @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.merlot)
   @ApiOperation({ summary: 'Obtener descuento', description: 'Devuelve un descuento por su ID.' })
   @ApiParam({ name: 'id', type: String, format: 'uuid', description: 'ID del descuento', example: '3f1c2a9e-8b7d-4e6f-9a12-5c4b3d2e1f00' })
-  @ApiOkResponse({ description: 'Descuento encontrado', type: Discount })
+  @ApiOkResponse({ description: 'Descuento encontrado', type: DiscountResponse })
   @ApiBadRequestResponse({ description: 'El ID no es un UUID válido ("Validation failed (uuid is expected)")' })
   @ApiForbiddenResponse({ description: 'El usuario autenticado no tiene el rol admin, rrhh o merlot ("Unauthorized")' })
   @ApiNotFoundResponse({ description: 'El descuento no existe ("El descuento con ID <id> no existe")' })
@@ -76,10 +78,10 @@ export class DiscountsController {
 
   @Patch(':id')
   @Auth(ValidRoles.admin, ValidRoles.rrhh)
-  @ApiOperation({ summary: 'Actualizar descuento', description: 'Actualiza parcialmente el código, monto y/o fecha de un descuento.' })
+  @ApiOperation({ summary: 'Actualizar descuento', description: 'Actualiza parcialmente el código, monto, fecha y/o planta (place) de un descuento.' })
   @ApiParam({ name: 'id', type: String, format: 'uuid', description: 'ID del descuento', example: '3f1c2a9e-8b7d-4e6f-9a12-5c4b3d2e1f00' })
-  @ApiOkResponse({ description: 'Descuento actualizado', type: Discount })
-  @ApiBadRequestResponse({ description: 'Body inválido (monto menor a 0.1, fecha inválida o propiedades no permitidas)' })
+  @ApiOkResponse({ description: 'Descuento actualizado', type: DiscountResponse })
+  @ApiBadRequestResponse({ description: 'Body inválido (monto menor a 0.1, fecha inválida, place distinto de 1 o 2, o propiedades no permitidas)' })
   @ApiForbiddenResponse({ description: 'El usuario autenticado no tiene el rol admin o rrhh ("Unauthorized")' })
   @ApiNotFoundResponse({ description: 'El descuento no existe ("El descuento con ID <id> no existe")' })
   @ApiInternalServerErrorResponse({ description: 'ID con formato inválido o error al guardar el descuento en la base de datos' })
@@ -106,7 +108,7 @@ export class DiscountsController {
   @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.merlot)
   @ApiOperation({
     summary: 'Generar reporte de descuentos',
-    description: 'Genera un archivo Excel (hoja "Descuentos" con código, monto y fecha) con los descuentos cuya fecha está entre start_date y end_date. El archivo se devuelve como un Buffer serializado en JSON.',
+    description: 'Genera un archivo Excel (hoja "Descuentos" con código, monto y fecha) con los descuentos cuya fecha está entre start_date y end_date, opcionalmente filtrados por planta (`place`: 1 = Planta Tejar, 2 = Planta Parramos). El archivo se devuelve como un Buffer serializado en JSON.',
   })
   @ApiCreatedResponse({
     description: 'Archivo Excel (.xlsx) generado, serializado como Buffer',
@@ -118,7 +120,7 @@ export class DiscountsController {
       },
     },
   })
-  @ApiBadRequestResponse({ description: 'Body inválido (fechas ausentes, inválidas o propiedades no permitidas)' })
+  @ApiBadRequestResponse({ description: 'Body inválido (fechas ausentes o inválidas, place distinto de 1 o 2, o propiedades no permitidas)' })
   @ApiForbiddenResponse({ description: 'El usuario autenticado no tiene el rol admin, rrhh o merlot ("Unauthorized")' })
   @ApiInternalServerErrorResponse({ description: 'Error al consultar los descuentos o al generar el archivo Excel' })
   getDiscountReport(@Body() generateTransactionsDto: GenerateTransactionsReportDto) {
