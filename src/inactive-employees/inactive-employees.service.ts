@@ -54,7 +54,7 @@ export class InactiveEmployeesService {
   async reActivateEmployeeById(id: string) {
     try {
       const employee = await this.findOne(id);
-      const warning = await this.reActivateWithPhoto(employee.pin);
+      const { warning } = await this.reActivateWithPhoto(employee.pin);
       return warning ? `Empleado dado de alta correctamente. Alerta: ${warning}` : 'Empleado dado de alta correctamente.';
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -62,17 +62,25 @@ export class InactiveEmployeesService {
     }
   }
 
-  async reActivateWithPhoto(pin: string): Promise<string | null> {
+  async reActivateWithPhoto(pin: string): Promise<{ warning: string | null; missingPhoto: boolean }> {
     await this.zkBioaccessService.reActivateEmployee(pin);
 
     const image = await this.photosService.findBuffer(pin);
-    if (!image) return this.warn(`El empleado ${pin} fue reactivado sin foto porque no tiene una foto cargada; el biométrico no lo reconocerá hasta que se le asigne una`);
+    if (!image) {
+      return {
+        warning: this.warn(`El empleado ${pin} fue reactivado sin foto porque no tiene una foto cargada; el biométrico no lo reconocerá hasta que se le asigne una`),
+        missingPhoto: true,
+      };
+    }
 
     try {
       await this.zkBioaccessService.updateEmployeePhoto(pin, imageBufferToBase64(image));
-      return null;
+      return { warning: null, missingPhoto: false };
     } catch (error) {
-      return this.warn(`El empleado ${pin} fue reactivado pero no se pudo enviar su foto al biométrico: ${error instanceof Error ? error.message : String(error)}`);
+      return {
+        warning: this.warn(`El empleado ${pin} fue reactivado pero no se pudo enviar su foto al biométrico: ${error instanceof Error ? error.message : String(error)}`),
+        missingPhoto: false,
+      };
     }
   }
 

@@ -12,6 +12,8 @@ import { MSSQL_CONNECTION } from '../../common/constants/connections.js';
 import { PhotosService } from '../../photos/photos.service.js';
 import { Task, TaskStatusEnum, TaskTypeEnum } from '../../tasks/entities/task.entity.js';
 import { InactiveEmployeesService } from '../../inactive-employees/inactive-employees.service.js';
+import { EmailService } from '../../common/services/email.service.js';
+import { MISSING_PHOTO_EMPLOYEES_SUBJECT, MissingPhotoEmployee, missingPhotoEmployeesEmail } from '../../common/emails/missing-photo-employees.email.js';
 
 const TIME_ZONE = 'America/Guatemala';
 const DATE_PATTERN = 'yyyy-MM-dd';
@@ -39,7 +41,8 @@ export class CronService {
         private readonly employeesService: EmployeesService,
         private readonly photosService: PhotosService,
 
-        private readonly dateService: DateHandlerService
+        private readonly dateService: DateHandlerService,
+        private readonly emailService: EmailService,
     ) { }
 
     @Cron(CronExpression.EVERY_10_SECONDS, { timeZone: TIME_ZONE })
@@ -62,10 +65,12 @@ export class CronService {
 
         tasksPending.sort((a, b) => TASK_TYPE_ORDER[a.type] - TASK_TYPE_ORDER[b.type]);
 
+        const missingPhotos: MissingPhotoEmployee[] = [];
+
         for (const task of tasksPending) {
             switch (task.type) {
                 case TaskTypeEnum.creation:
-                    await this.executeCreationTask(task);
+                    await this.executeCreationTask(task, missingPhotos);
                     break;
                 case TaskTypeEnum.inactivate:
                     await this.executeInactiveTask(task);
@@ -77,6 +82,8 @@ export class CronService {
                     break;
             }
         }
+
+        await this.notifyMissingPhotos(missingPhotos);
 
         this.logger.debug(`${tasksPending.length} tareas ejecutadas (scheduled_at <= ${today}) ${this.dateService.getCurrentDate(DATE_PATTERN + ' HH:mm:ss')}`);
     }
@@ -137,7 +144,7 @@ export class CronService {
         }
     }
 
-    async executeCreationTask(task: Task) {
+    async executeCreationTask(task: Task, missingPhotos: MissingPhotoEmployee[] = []) {
         if (!this.isDue(task)) return;
 
         let taskStatus = TaskStatusEnum.pending;
@@ -148,15 +155,17 @@ export class CronService {
             const data = task.payload as CreationPayload;
 
             let warning: string | null = null;
+            let missingPhoto = false;
             let image: string | undefined;
 
             if (inactiveEmployeeExists) {
-                warning = await this.inactiveEmployeesService.reActivateWithPhoto(task.pin);
+                ({ warning, missingPhoto } = await this.inactiveEmployeesService.reActivateWithPhoto(task.pin));
             } else {
                 const photo = await this.photosService.findBuffer(task.pin);
                 if (photo) {
                     image = imageBufferToBase64(photo);
                 } else {
+                    missingPhoto = true;
                     warning = `El empleado ${task.pin} fue creado sin foto porque no tiene una foto cargada; el biométrico no lo reconocerá hasta que se le asigne una`;
                     this.logger.warn(warning);
                 }
@@ -170,6 +179,13 @@ export class CronService {
                 accLevelIds: data.accLevelIds
             }, image);
 
+            if (missingPhoto) {
+                missingPhotos.push({
+                    pin: data.pin,
+                    type: inactiveEmployeeExists ? 'Reactivación' : 'Alta nueva',
+                });
+            }
+
             taskStatus = TaskStatusEnum.completed;
             last_error = warning ? `Alerta: ${warning}` : '';
         } catch (error) {
@@ -178,6 +194,20 @@ export class CronService {
             last_error = error?.toString() ?? 'Error al crear el alta';
         } finally {
             await this.finishTask(task, taskStatus, last_error);
+        }
+    }
+
+    private async notifyMissingPhotos(missingPhotos: MissingPhotoEmployee[]) {
+        if (missingPhotos.length === 0) return;
+
+        try {
+            await this.emailService.sendMail(
+                MISSING_PHOTO_EMPLOYEES_SUBJECT,
+                missingPhotoEmployeesEmail(missingPhotos, this.dateService.getCurrentDate()),
+            );
+            this.logger.log(`Correo de altas sin foto enviado (${missingPhotos.length} códigos)`);
+        } catch (error) {
+            this.logger.error(`No se pudo enviar el correo de altas sin foto: ${missingPhotos.map((employee) => employee.pin).join(', ')}`, error);
         }
     }
 
