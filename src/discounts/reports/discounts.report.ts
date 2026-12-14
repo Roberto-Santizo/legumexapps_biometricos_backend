@@ -1,5 +1,5 @@
 import { DiscountReportRow } from "../interfaces/index.js";
-import { Excel } from "../../common/classes/excel.class.js";
+import { Excel, ExcelColumn } from "../../common/classes/excel.class.js";
 import ExcelJS from 'exceljs';
 
 export class DiscountsReport extends Excel<DiscountReportRow> {
@@ -8,17 +8,25 @@ export class DiscountsReport extends Excel<DiscountReportRow> {
     }
 
     title() { return 'Descuentos'; }
-    headings() {
-        return ['Código', 'Monto', 'Fecha'];
+    headings(): ExcelColumn[] {
+        return [
+            { header: 'Código', width: 12 },
+            { header: 'Nombre', width: 35 },
+            { header: 'Posición', width: 20 },
+            { header: 'Fecha', width: 14 },
+            { header: 'Monto Total', width: 15 },
+        ];
     }
-    map(d: DiscountReportRow) { return [d.code, Number(d.amount), this.formatDate(d.date)]; }
+    map(d: DiscountReportRow) {
+        return [d.code, d.name, d.position, this.formatDate(d.date), d.amount];
+    }
 
-    private formatDate(value: Date | string) {
-        return new Date(value).toLocaleDateString('es-GT', { timeZone: 'UTC' });
+    private formatDate(value: string) {
+        return new Date(`${value}T00:00:00Z`).toLocaleDateString('es-GT', { timeZone: 'UTC' });
     }
 
     protected async build(ws: ExcelJS.Worksheet) {
         await super.build(ws);
-        ws.getColumn(2).numFmt = '#,##0.00';
+        ws.getColumn(5).numFmt = '#,##0.00';
     }
 }

@@ -15,7 +15,8 @@ import { inactivateEmployeeEmail } from '../common/emails/inactivate-employee.em
 import { InjectDisk, StorageDisk } from '@nestjs/storage';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MSSQL_CONNECTION } from '../common/constants/connections.js';
-import { Like, Repository } from 'typeorm';
+import { In, Like, Repository } from 'typeorm';
+import { chunk } from '../common/helpers/chunk.js';
 import { User } from '../auth/entities/user.entity.js';
 import { ZkBioaccessService } from './services/zkbioaccess.service.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
@@ -139,6 +140,16 @@ export class EmployeesService {
     const employee = await this.employeeRepository.findOneBy({ pin });
     if (!employee) throw new NotFoundException(`El usuario con código ${pin} no existe`);
     return employee;
+  }
+
+  async findManyByPins(pins: string[]) {
+    const unique = [...new Set(pins)];
+    const results = await Promise.all(
+      chunk(unique, 1000).map(group =>
+        this.employeeRepository.find({ select: { pin: true, name: true, last_name: true }, where: { pin: In(group) }, loadEagerRelations: false }),
+      ),
+    );
+    return results.flat();
   }
 
   async findOneByPinWithRelations(pin: string) {

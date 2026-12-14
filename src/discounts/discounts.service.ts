@@ -13,6 +13,7 @@ import { DiscountsReport } from './reports/discounts.report.js';
 import { DateHandlerService } from '../common/services/date-handler.service.js';
 import { User } from '../auth/entities/user.entity.js';
 import { DiscountResource } from './resources/discount.resource.js';
+import { DiscountReportRow } from './interfaces/index.js';
 
 @Injectable()
 export class DiscountsService {
@@ -74,8 +75,34 @@ export class DiscountsService {
   async getDiscountReport(generateTransactionsDto: GenerateTransactionsReportDto) {
     const { place } = generateTransactionsDto;
     const where = place ? { date: Between(generateTransactionsDto.start_date, generateTransactionsDto.end_date), place } : { date: Between(generateTransactionsDto.start_date, generateTransactionsDto.end_date) }
-    const discounts = await this.discountRepository.find({ select: { code: true, amount: true, date: true }, where });
-    const buffer = await new DiscountsReport(discounts).toBuffer();
-    return buffer;
+    const discounts = await this.discountRepository.find({ select: { code: true, amount: true, date: true }, where, loadEagerRelations: false });
+    const employees = await this.employeeService.findManyByPins(discounts.map(d => d.code));
+    const employeesByPin = new Map(employees.map(e => [e.pin, e]));
+
+    const grouped = new Map<string, DiscountReportRow>();
+    for (const discount of discounts) {
+      const date = this.toDateKey(discount.date);
+      const key = `${discount.code}|${date}`;
+      const row = grouped.get(key);
+      if (row) {
+        row.amount += Number(discount.amount);
+        continue;
+      }
+      const employee = employeesByPin.get(discount.code);
+      grouped.set(key, {
+        code: discount.code,
+        name: employee?.name ?? '',
+        position: employee?.last_name ?? '',
+        date,
+        amount: Number(discount.amount),
+      });
+    }
+
+    const rows = [...grouped.values()].sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code, undefined, { numeric: true }));
+    return new DiscountsReport(rows).toBuffer();
+  }
+
+  private toDateKey(value: Date | string) {
+    return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
   }
 }

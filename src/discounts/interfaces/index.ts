@@ -1,7 +1,9 @@
 export interface DiscountReportRow {
     code: string;
+    name: string;
+    position: string;
+    date: string;
     amount: number;
-    date: Date;
 }
 
 export interface DiscountInterface {
