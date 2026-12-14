@@ -145,12 +145,22 @@ export class CronService {
 
         try {
             const inactiveEmployeeExists = this.inactiveEmployeesByCode.get(task.pin);
-            const warning = inactiveEmployeeExists ? await this.inactiveEmployeesService.reActivateWithPhoto(task.pin) : null;
-
             const data = task.payload as CreationPayload;
-            const photo = await this.photosService.getBuffer(task.pin);
 
-            const image = inactiveEmployeeExists ? undefined : imageBufferToBase64(photo);
+            let warning: string | null = null;
+            let image: string | undefined;
+
+            if (inactiveEmployeeExists) {
+                warning = await this.inactiveEmployeesService.reActivateWithPhoto(task.pin);
+            } else {
+                const photo = await this.photosService.findBuffer(task.pin);
+                if (photo) {
+                    image = imageBufferToBase64(photo);
+                } else {
+                    warning = `El empleado ${task.pin} fue creado sin foto porque no tiene una foto cargada; el biométrico no lo reconocerá hasta que se le asigne una`;
+                    this.logger.warn(warning);
+                }
+            }
 
             await this.employeesService.createOrUpdate({
                 pin: data.pin,
