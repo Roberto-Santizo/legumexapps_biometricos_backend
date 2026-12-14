@@ -5,6 +5,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
+  ApiNotFoundResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -46,7 +47,7 @@ export class EmployeeTransactionsController {
   @Auth(ValidRoles.admin, ValidRoles.rrhh)
   @ApiOperation({
     summary: 'Generar reporte de transacciones',
-    description: 'Genera un archivo Excel (hoja "Marcajes" con nombre, código, posición, departamento y marcaje) con las transacciones cuyo event_time está entre start_date y el final del día de end_date. El rango no puede superar una semana. El archivo se devuelve como un Buffer serializado en JSON.',
+    description: 'Genera un archivo Excel (hoja "Marcajes" con nombre, código, posición, departamento y marcaje) con las transacciones cuyo event_time está entre start_date y el final del día de end_date, opcionalmente filtradas por departamento (`department_id`). El rango no puede superar una semana. El archivo se devuelve como un Buffer serializado en JSON.',
   })
   @ApiCreatedResponse({
     description: 'Archivo Excel (.xlsx) generado, serializado como Buffer',
@@ -61,6 +62,7 @@ export class EmployeeTransactionsController {
   @ApiBadRequestResponse({
     description: 'Body inválido (fechas ausentes, inválidas o propiedades no permitidas) o el rango de fechas es mayor a una semana ("El rango de fechas no puede ser mayor a una semana")',
   })
+  @ApiNotFoundResponse({ description: 'El departamento enviado en department_id no existe ("El departamento con ID <id> no existe")' })
   @ApiInternalServerErrorResponse({ description: 'Error al consultar las transacciones o al generar el archivo Excel' })
   getTransactionReport(@Body() generateTransactionsDto: GenerateTransactionsReportDto) {
     return this.employeeTransactionsService.getTransactionsReport(generateTransactionsDto);

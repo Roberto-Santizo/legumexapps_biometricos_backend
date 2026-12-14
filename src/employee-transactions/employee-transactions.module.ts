@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { MSSQL_CONNECTION } from '../common/constants/connections.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CommonModule } from '../common/common.module.js';
+import { AuthDepartmentModule } from '../auth-department/auth-department.module.js';
 
 @Module({
   controllers: [EmployeeTransactionsController],
@@ -13,7 +14,8 @@ import { CommonModule } from '../common/common.module.js';
   imports: [
     TypeOrmModule.forFeature([EmployeeTransaction], MSSQL_CONNECTION),
     AuthModule,
-    CommonModule
+    CommonModule,
+    AuthDepartmentModule,
   ]
 })
 export class EmployeeTransactionsModule { }

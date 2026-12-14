@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { AuthDepartmentService } from '../auth-department/auth-department.service.js';
 import { EmployeeTransaction } from './entities/employee-transaction.entity.js';
 import { EmployeeTransactionQueryDto } from './dto/employee-transaction-query.dto.js';
 import { Filters } from '../common/providers/filters.js';
@@ -17,7 +18,9 @@ export class EmployeeTransactionsService {
     @InjectRepository(EmployeeTransaction, MSSQL_CONNECTION)
     private readonly employeeTransactionRepository: Repository<EmployeeTransaction>,
 
-    private readonly filters: Filters
+    private readonly filters: Filters,
+
+    private readonly authDepartmentService: AuthDepartmentService,
   ) { }
 
   async findAll(employeeTransactionQueryDto: EmployeeTransactionQueryDto) {
@@ -36,12 +39,15 @@ export class EmployeeTransactionsService {
   }
 
   async getTransactionsReport(generateTransactionsDto: GenerateTransactionsReportDto) {
-    const { start_date, end_date } = generateTransactionsDto;
-    this.validateDates(start_date, end_date);
+    const { start_date, end_date, department_id } = generateTransactionsDto;
+
+    const department = department_id
+      ? await this.authDepartmentService.findOne(department_id)
+      : null;
 
     end_date.setUTCDate(end_date.getUTCDate() + 1);
 
-    const rows = await this.employeeTransactionRepository
+    const query = this.employeeTransactionRepository
       .createQueryBuilder('transaction')
       .select('transaction.pin', 'pin')
       .addSelect('CAST(transaction.event_time AS date)', 'work_date')
@@ -51,7 +57,13 @@ export class EmployeeTransactionsService {
       .addSelect('MIN(transaction.event_time)', 'first_event_time')
       .addSelect('MAX(transaction.event_time)', 'last_event_time')
       .where('transaction.event_time >= :start_date', { start_date })
-      .andWhere('transaction.event_time < :end_date', { end_date })
+      .andWhere('transaction.event_time < :end_date', { end_date });
+
+    if (department) {
+      query.andWhere('transaction.dept_code = :dept_code', { dept_code: department.code });
+    }
+
+    const rows = await query
       .groupBy('transaction.pin')
       .addGroupBy('CAST(transaction.event_time AS date)')
       .orderBy('work_date', 'ASC')
@@ -62,17 +74,17 @@ export class EmployeeTransactionsService {
     return buffer;
   }
 
-  private validateDates(startDate: Date, endDate: Date) {
+  // private validateDates(startDate: Date, endDate: Date) {
 
-    const differenceInMilliseconds =
-      endDate.getTime() - startDate.getTime();
+  //   const differenceInMilliseconds =
+  //     endDate.getTime() - startDate.getTime();
 
-    const oneWeekInMilliseconds = 7 * 24 * 60 * 60 * 1000;
+  //   const oneWeekInMilliseconds = 7 * 24 * 60 * 60 * 1000;
 
-    if (differenceInMilliseconds > oneWeekInMilliseconds) {
-      throw new BadRequestException(
-        'El rango de fechas no puede ser mayor a una semana',
-      );
-    }
-  }
+  //   if (differenceInMilliseconds > oneWeekInMilliseconds) {
+  //     throw new BadRequestException(
+  //       'El rango de fechas no puede ser mayor a una semana',
+  //     );
+  //   }
+  // }
 }
