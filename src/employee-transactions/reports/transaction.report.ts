@@ -22,11 +22,24 @@ export class TransactionsExport extends Excel<TransactionReportRow> {
             { header: 'Departamento', width: 25 },
             { header: 'Primer Marcaje', width: 22 },
             { header: 'Ultimo Marcaje', width: 22 },
+            { header: 'Total horas', width: 14 },
         ];
     }
-    map(t: TransactionReportRow) { return [t.name, t.pin, t.last_name, t.dept_name, this.formatDate(t.first_event_time), this.formatDate(t.last_event_time)]; }
+    map(t: TransactionReportRow) {
+        return [
+            t.name, t.pin, t.last_name, t.dept_name,
+            this.formatDate(t.first_event_time),
+            this.formatDate(t.last_event_time),
+            this.hoursBetween(t.first_event_time, t.last_event_time),
+        ];
+    }
 
     private formatDate(value: Date) { return new Date(value).toLocaleString('es-GT'); }
+
+    private hoursBetween(from: Date, to: Date) {
+        const diff = new Date(to).getTime() - new Date(from).getTime();
+        return Math.round((diff / 3_600_000) * 100) / 100;
+    }
 
     protected async build(ws: ExcelJS.Worksheet) {
         await super.build(ws);
@@ -42,6 +55,7 @@ export class TransactionsExport extends Excel<TransactionReportRow> {
         const border: Partial<ExcelJS.Borders> = { top: thin, left: thin, bottom: thin, right: thin };
         const solid = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 
+        ws.getColumn(columns).numFmt = '0.00';
         ws.views = [{ state: 'frozen', ySplit: 1 }];
         ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: lastDataRow, column: columns } };
 
