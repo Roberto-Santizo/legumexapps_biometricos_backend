@@ -62,7 +62,7 @@ export class DiscountsService {
     if (!discount) throw new NotFoundException(`El descuento con ID ${id} no existe`);
 
     await this.discountRepository.save(discount);
-    return DiscountResource.toJson(discount)
+    return 'Descuento actualizado correctamente';
   }
 
   async remove(id: string) {

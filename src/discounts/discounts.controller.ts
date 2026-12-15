@@ -77,7 +77,7 @@ export class DiscountsController {
   }
 
   @Patch(':id')
-  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @Auth(ValidRoles.admin, ValidRoles.merlot)
   @ApiOperation({ summary: 'Actualizar descuento', description: 'Actualiza parcialmente el código, monto, fecha y/o planta (place) de un descuento.' })
   @ApiParam({ name: 'id', type: String, format: 'uuid', description: 'ID del descuento', example: '3f1c2a9e-8b7d-4e6f-9a12-5c4b3d2e1f00' })
   @ApiOkResponse({ description: 'Descuento actualizado', type: DiscountResponse })
