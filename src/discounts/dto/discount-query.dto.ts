@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from "@nestjs/swagger";
 import { IsInt, IsOptional, Max, Min } from "class-validator";
 import { PaginationDto } from "../../common/dto/pagination.dto.js";
 import { Type } from "class-transformer";
+import { User } from "../../auth/entities/user.entity.js";
 
 export class DiscountQueryDto extends PaginationDto {
     @ApiPropertyOptional({

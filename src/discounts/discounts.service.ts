@@ -40,10 +40,12 @@ export class DiscountsService {
     const { limit = 10, offset = 0 } = discountQueryDto;
     const where = this.filters.buildWhere<Discount, DiscountQueryDto>(discountQueryDto, { like: ['code', 'place'], date: ['date'] });
 
+    const canSeeAll = !(user.roles[0] === 'merlot') ? true : false;
+    
     const [discounts, total] = await this.discountRepository.findAndCount({
       take: limit,
       skip: offset,
-      where
+      where:  canSeeAll ? where : { ...where, createdBy: { id: user.id } }
     });
 
     return paginate(DiscountResource.collection(discounts), total, limit, offset);
