@@ -49,7 +49,7 @@ export class AuthDepartmentController {
   }
 
   @Get()
-  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.user)
   @ApiOperation({
     summary: 'Listar departamentos',
     description: 'Devuelve los departamentos paginados, con filtros opcionales por nombre y código (búsqueda parcial). La respuesta incluye `data`, `total`, `totalPages` y `currentPage`.',
