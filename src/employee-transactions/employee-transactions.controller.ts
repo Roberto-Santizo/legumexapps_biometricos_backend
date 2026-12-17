@@ -29,7 +29,7 @@ export class EmployeeTransactionsController {
   constructor(private readonly employeeTransactionsService: EmployeeTransactionsService) { }
 
   @Get()
-  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.user)
   @ApiOperation({
     summary: 'Listar transacciones de empleados',
     description: 'Devuelve las transacciones de empleados paginadas, con filtros opcionales por pin, nombre, apellidos, código y nombre de departamento (búsqueda parcial) y fecha del evento. La respuesta incluye `data`, `total`, `totalPages` y `currentPage`.',
@@ -44,7 +44,7 @@ export class EmployeeTransactionsController {
   }
 
   @Post('report')
-  @Auth(ValidRoles.admin, ValidRoles.rrhh)
+  @Auth(ValidRoles.admin, ValidRoles.rrhh, ValidRoles.user)
   @ApiOperation({
     summary: 'Generar reporte de transacciones',
     description: 'Genera un archivo Excel (hoja "Marcajes" con nombre, código, posición, departamento y marcaje) con las transacciones cuyo event_time está entre start_date y el final del día de end_date, opcionalmente filtradas por departamento (`department_id`). El rango no puede superar una semana. El archivo se devuelve como un Buffer serializado en JSON.',
