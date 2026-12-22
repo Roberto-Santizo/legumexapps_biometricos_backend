@@ -34,7 +34,7 @@ export class TransactionsExport extends Excel<TransactionReportRow> {
         ];
     }
 
-    private formatDate(value: Date) { return new Date(value).toLocaleString('es-GT'); }
+    private formatDate(value: Date) { return new Date(value).toLocaleString('es-GT', { hourCycle: 'h23' }); }
 
     private hoursBetween(from: Date, to: Date) {
         const diff = new Date(to).getTime() - new Date(from).getTime();
