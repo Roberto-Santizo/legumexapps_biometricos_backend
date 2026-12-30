@@ -22,6 +22,7 @@ import { ZkBioaccessService } from './services/zkbioaccess.service.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { InactiveEmployeesService } from '../inactive-employees/inactive-employees.service.js';
 import { PhotosService } from '../photos/photos.service.js';
+import { EmployeeTransactionsService } from '../employee-transactions/employee-transactions.service.js';
 import { EmployeesReport } from './reports/employees.report.js';
 
 @Injectable()
@@ -43,6 +44,7 @@ export class EmployeesService {
     private readonly emailService: EmailService,
     private readonly inactiveEmployeeService: InactiveEmployeesService,
     private readonly photosService: PhotosService,
+    private readonly employeeTransactionsService: EmployeeTransactionsService,
   ) { }
 
   async create(createEmployeeDto: CreateEmployeeDto, file: any, user: User) {
@@ -95,13 +97,17 @@ export class EmployeesService {
     return paginate(EmployeeResource.collection(employees), total, limit, offset);
   }
 
-  async findEmployeesByLineCode(code: string) {
+  async findEmployeesByLineCode(code: string, date?: string) {
     const employees = await this.employeeRepository.find({
       where: { last_name: Like(`%${code}%`) },
       order: { last_name: 'ASC' }
     });
 
-    return EmployeeResource.collection(employees);
+    const pinsWithTransactions = date
+      ? await this.employeeTransactionsService.findPinsWithTransactionsOnDate(employees.map(({ pin }) => pin), date)
+      : new Set<string>();
+
+    return EmployeeResource.collection(employees, pinsWithTransactions);
   }
 
   async findEmployeesByDepartmentCode(code: string) {

@@ -5,6 +5,7 @@ import { CommonModule } from '../common/common.module.js';
 import { Employee } from './entities/employee.entity.js';
 import { EmployeesController } from './employees.controller.js';
 import { EmployeesService } from './employees.service.js';
+import { EmployeeTransactionsModule } from '../employee-transactions/employee-transactions.module.js';
 import { forwardRef, Module } from '@nestjs/common';
 import { InactiveEmployeesModule } from '../inactive-employees/inactive-employees.module.js';
 import { MSSQL_CONNECTION } from '../common/constants/connections.js';
@@ -20,6 +21,7 @@ import { PhotosModule } from '../photos/photos.module.js';
     AuthDepartmentModule,
     AuthModule,
     CommonModule,
+    EmployeeTransactionsModule,
     PhotosModule,
     forwardRef(() => InactiveEmployeesModule)
   ],

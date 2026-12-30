@@ -3,11 +3,11 @@ import { EmployeeList } from "../interfaces/interfaces.js";
 
 export class EmployeeResource {
 
-    static collection(employees: Employee[]): EmployeeList[] {
-        return employees.map(employee => this.employeeList(employee));
+    static collection(employees: Employee[], pinsWithTransactions?: Set<string>): EmployeeList[] {
+        return employees.map(employee => this.employeeList(employee, pinsWithTransactions));
     }
 
-    static employeeList(employee: Employee): EmployeeList {
+    static employeeList(employee: Employee, pinsWithTransactions?: Set<string>): EmployeeList {
         const hasPhoto = employee.photo_path ? true : false;
         const hasDepartment = employee.authDepartment ? true : false;
 
@@ -23,7 +23,8 @@ export class EmployeeResource {
             departmentCode:  hasDepartment ? employee.authDepartment.code : '',
             hasPhoto: hasPhoto,
             photoUrl: hasPhoto ? this.getPhotoUrl(employee.pin) : '',
-            position: employee.last_name
+            position: employee.last_name,
+            ...(pinsWithTransactions && { hasTransaction: pinsWithTransactions.has(employee.pin) })
         };
     }
 

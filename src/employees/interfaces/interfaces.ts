@@ -10,6 +10,7 @@ export interface EmployeeList {
     hasPhoto: boolean;
     photoUrl: string;
     position: string;
+    hasTransaction?: boolean;
 }
 
 export interface EmployeeReportRow {

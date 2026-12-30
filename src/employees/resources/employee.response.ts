@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { EmployeeList } from "../interfaces/interfaces.js";
 
 export class EmployeeListResponse implements EmployeeList {
@@ -67,4 +67,10 @@ export class EmployeeListResponse implements EmployeeList {
         example: 'http://localhost:3000/api/photos/10045.jpg',
     })
     photoUrl: string;
+
+    @ApiPropertyOptional({
+        description: 'Indica si el empleado tiene transacciones en la fecha consultada (false si no se envía fecha). Solo se incluye al listar empleados por código de línea',
+        example: true,
+    })
+    hasTransaction?: boolean;
 }

@@ -16,6 +16,7 @@ import { AuthDepartmentModule } from '../auth-department/auth-department.module.
     AuthModule,
     CommonModule,
     AuthDepartmentModule,
-  ]
+  ],
+  exports: [EmployeeTransactionsService]
 })
 export class EmployeeTransactionsModule { }

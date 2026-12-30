@@ -20,6 +20,7 @@ import {
 import { ApiPaginatedResponse } from '../common/decorators/index.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
+import { EmployeesByLineQueryDto } from './dto/employees-by-line-query.dto.js';
 import { EmployeesQueryDto } from './dto/employees-query.dto.js';
 import { EmployeesService } from './employees.service.js';
 import { GetUser } from '../auth/decorators/get-user.decorator.js';
@@ -137,8 +138,21 @@ export class EmployeesController {
   }
 
   @Get('/getEmployeesByLineCode/:code')
-  findEmployeesByLineCode(@Param('code') pos: string) {
-    return this.employeesService.findEmployeesByLineCode(pos);
+  @ApiOperation({
+    summary: 'Listar empleados por código de línea',
+    description: 'Devuelve los empleados cuya posición (`last_name`) contiene el código de línea, ordenados por posición. `hasTransaction` indica si el empleado tiene transacciones en la fecha enviada en `date`; si no se envía, es false en todos. No requiere autenticación.',
+  })
+  @ApiParam({
+    name: 'code',
+    type: String,
+    description: 'Código de la línea (búsqueda parcial sobre la posición del empleado)',
+    example: '1LDCF',
+  })
+  @ApiOkResponse({ description: 'Empleados de la línea', type: [EmployeeListResponse] })
+  @ApiBadRequestResponse({ description: 'Fecha inválida ("date debe tener el formato YYYY-MM-DD") o parámetros de consulta no permitidos' })
+  @ApiInternalServerErrorResponse({ description: 'Error al consultar los empleados o las transacciones en la base de datos' })
+  findEmployeesByLineCode(@Param('code') pos: string, @Query() { date }: EmployeesByLineQueryDto) {
+    return this.employeesService.findEmployeesByLineCode(pos, date);
   }
 
   @Get('/getEmployeesByDepartmentCode/:code')

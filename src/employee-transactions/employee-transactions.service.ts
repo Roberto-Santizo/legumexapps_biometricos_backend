@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuthDepartmentService } from '../auth-department/auth-department.service.js';
+import { chunk } from '../common/helpers/chunk.js';
 import { EmployeeTransaction } from './entities/employee-transaction.entity.js';
 import { EmployeeTransactionQueryDto } from './dto/employee-transaction-query.dto.js';
 import { Filters } from '../common/providers/filters.js';
@@ -72,6 +73,23 @@ export class EmployeeTransactionsService {
 
     const buffer = await new TransactionsExport(rows).toBuffer();
     return buffer;
+  }
+
+  async findPinsWithTransactionsOnDate(pins: string[], date: string): Promise<Set<string>> {
+    const unique = [...new Set(pins)];
+    const results = await Promise.all(
+      chunk(unique, 1000).map(group =>
+        this.employeeTransactionRepository
+          .createQueryBuilder('transaction')
+          .select('transaction.pin', 'pin')
+          .distinct(true)
+          .where('transaction.pin IN (:...pins)', { pins: group })
+          .andWhere('transaction.event_time >= CAST(:date AS date)', { date })
+          .andWhere('transaction.event_time < DATEADD(day, 1, CAST(:date AS date))', { date })
+          .getRawMany<{ pin: string }>(),
+      ),
+    );
+    return new Set(results.flat().map(({ pin }) => pin));
   }
 
   // private validateDates(startDate: Date, endDate: Date) {
